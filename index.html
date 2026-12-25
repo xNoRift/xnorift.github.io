@@ -5,9 +5,13 @@
 <title>norift Spiele</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Alle Spiele von norift, direkt im Browser spielbar, am Handy und am PC.">
+<meta name="theme-color" content="#1b0a1d">
+<link rel="icon" href="/bilder/icon.png">
+<link rel="apple-touch-icon" href="/bilder/icon.png">
+<link rel="manifest" href="/manifest.json">
 <meta property="og:title" content="norift Spiele">
 <meta property="og:description" content="Direkt im Browser spielen, am Handy und am PC.">
-<meta property="og:image" content="https://xnorift.github.io/bilder/sternenfresser.jpg">
+<meta property="og:image" content="https://xnorift.github.io/bilder/murkel.jpg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700&display=swap">
 <style>
 :root{color-scheme:dark}
@@ -18,38 +22,64 @@ header{padding-top:clamp(26px,6vw,56px);padding-bottom:22px}
 h1,h2,span{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0}
 h1{font-size:clamp(40px,9vw,64px)}
 header p{margin:8px 0 0}
+header{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 18px;align-items:center}
+header img{width:clamp(72px,17vw,104px);aspect-ratio:1;border-radius:24%}
 main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px;padding-bottom:48px}
 a{display:flex;flex-direction:column;color:inherit;text-decoration:none;background:#4a2350;border-radius:26px;overflow:hidden;transition:transform .15s}
 a:hover{transform:translateY(-4px)}
 a:active{transform:scale(.98)}
 a:focus-visible{outline:4px solid #ffd23f;outline-offset:3px}
-img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
+img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+@media(max-width:600px){a img{aspect-ratio:2/1}}
 a div{flex:1;display:flex;flex-direction:column;padding:18px 20px 22px}
 h2{font-size:32px}
-a p{margin:8px 0 18px}
+a p{margin:8px 0 14px}
+ul{list-style:none;display:flex;flex-wrap:wrap;gap:7px;margin:0 0 14px;padding:0;font-size:15px}
+li{background:#6b3a72;border-radius:10px;padding:3px 10px}
+.stand{margin:0 0 14px;color:#ffd23f}
+.stand:empty{display:none}
 span{margin-top:auto;background:#ffd23f;color:#1b0a1d;border-radius:16px;padding:14px;text-align:center;font-size:23px}
 @media(prefers-reduced-motion:reduce){a{transition:none}}
 </style>
 </head>
 <body>
 <header>
-  <h1>norift Spiele</h1>
-  <p>Antippen und losspielen, am Handy oder am PC.</p>
+  <img src="bilder/icon.png" alt="" width="104" height="104">
+  <div><h1>norift Spiele</h1>
+  <p>Antippen und losspielen, am Handy oder am PC.</p></div>
 </header>
 <main>
   <!-- Neues Spiel: einen Block kopieren, neuestes Spiel nach oben -->
   <a href="murkel/">
-    <img src="bilder/murkel.jpg" alt="Maulwurf Murkel gräbt unter seinem Haus nach Schätzen">
-    <div><h2>Murkel</h2><p>Grab dich mit dem Maulwurf in die Tiefe, sammle Schätze und finde das Herz der Erde.</p><span>Spielen</span></div>
+    <img width="900" height="600" src="bilder/murkel.jpg" alt="Maulwurf Murkel gräbt unter seinem Haus nach Schätzen">
+    <div><h2>Murkel</h2><p>Grab dich mit dem Maulwurf in die Tiefe, sammle Schätze und finde das Herz der Erde.</p><ul><li>Ruhig</li><li>Langes Spiel, speichert</li></ul><p class="stand" id="stand-murkel"></p><span>Spielen</span></div>
   </a>
   <a href="sternenfresser/">
-    <img src="bilder/sternenfresser.jpg" alt="Eine Rakete kreist um einen Planeten, unten lauert das Monster">
-    <div><h2>Sternenfresser</h2><p>Hüpf mit einem Tipp von Planet zu Planet, bevor das Monster dich erwischt.</p><span>Spielen</span></div>
+    <img width="900" height="600" src="bilder/sternenfresser.jpg" alt="Eine Rakete kreist um einen Planeten, unten lauert das Monster">
+    <div><h2>Sternenfresser</h2><p>Hüpf mit einem Tipp von Planet zu Planet, bevor das Monster dich erwischt.</p><ul><li>Ein Daumen</li><li>Kurze Runden</li></ul><p class="stand" id="stand-sternenfresser"></p><span>Spielen</span></div>
   </a>
   <a href="space-escape-2/">
-    <img src="bilder/space-escape-2.jpg" alt="Eine Rakete zwischen Meteoren und einem UFO">
-    <div><h2>Space Escape 2</h2><p>Schieß dich durch Meteore und UFOs und besieg alle vier Wellen einen Boss.</p><span>Spielen</span></div>
+    <img width="900" height="600" src="bilder/space-escape-2.jpg" alt="Eine Rakete zwischen Meteoren und einem UFO">
+    <div><h2>Space Escape 2</h2><p>Schieß dich durch Meteore und UFOs und besieg alle vier Wellen einen Boss.</p><ul><li>Action</li><li>Auch mit Controller</li></ul><p class="stand" id="stand-space-escape-2"></p><span>Spielen</span></div>
   </a>
 </main>
+<script>
+// Zeigt, wie weit man auf diesem Gerät schon ist (die Spiele speichern im selben Browser)
+function lies(name) { try { return JSON.parse(localStorage.getItem(name)) || {}; } catch (fehler) { return {}; } }
+function staendeZeigen() {
+  const m = lies("murkel"), s = lies("sternenfresser"), r = Math.max(0, ...Object.values(lies("spaceEscape2_speicher").highscore || {}));
+  const texte = {
+    "murkel": m.ich ? (m.welt ? "Welt " + (m.welt + 1) + ", " : "") + "Tiefster Punkt: " + (m.tiefste || 0) + " m, " + (m.geld || 0) + " Münzen" : "",
+    "sternenfresser": s.rekord ? "Dein Rekord: " + s.rekord + " Punkte" : "",
+    "space-escape-2": r ? "Dein Rekord: " + r + " Punkte" : "",
+  };
+  for (const id in texte) {
+    const feld = document.getElementById("stand-" + id);
+    feld.textContent = texte[id];
+    feld.parentElement.querySelector("span").textContent = texte[id] ? "Weiterspielen" : "Spielen";
+  }
+}
+addEventListener("pageshow", staendeZeigen); // auch wenn man mit Zurück wiederkommt
+</script>
 </body>
 </html>

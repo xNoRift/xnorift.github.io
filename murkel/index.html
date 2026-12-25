@@ -7,6 +7,8 @@
 <meta property="og:title" content="Murkel">
 <meta property="og:description" content="Grab dich mit einem Maulwurf bis zum Herz der Erde.">
 <meta property="og:image" content="https://xnorift.github.io/bilder/murkel.jpg">
+<link rel="icon" href="../bilder/icon.png">
+<link rel="apple-touch-icon" href="../bilder/icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
 <style>
@@ -93,6 +95,7 @@ button:disabled{opacity:.42;cursor:default}
   <p>Finger ziehen und halten: Murkel läuft und gräbt. Oben wird alles verkauft und die Puste wieder voll.</p>
   <h2 style="font-size:24px">Murkels Fundstücke</h2><div id="vitrine"></div>
   <button class="haupt" data-zu>Weiter</button>
+  <button id="hilfeKnopf">Steckst du fest? Hochholen lassen</button>
   <button id="tonKnopf"></button>
   <button onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button>
 </div></div>
@@ -115,6 +118,7 @@ const stand = { samen: Math.floor(Math.random() * 1e9), welt: 0, geld: 0, stufen
 try { Object.assign(stand, JSON.parse(localStorage.getItem('murkel') || '{}')); } catch (e) {}
 const geaendert = new Map(stand.weg); // Felder, die nicht mehr so sind wie am Anfang
 function speichern() {
+  if (siegBild) return; // die Karte gehört da noch zur alten Welt
   stand.weg = [...geaendert]; stand.ich = { x: m.x, y: m.y, puste: m.puste, pack: m.pack };
   try { localStorage.setItem('murkel', JSON.stringify(stand)); } catch (e) {}
 }
@@ -194,6 +198,7 @@ function zelle(x, y) {
 const setze = (x, y, w) => geaendert.set(nr(x, y), w);
 
 // ---------- Murkel ----------
+let siegBild = false;
 let m, teilchen = [], texte = [], brocken = [], bomben = [], zeit = 0, wackeln = 0, offen = 'start', richtung = null, schwarz = 0;
 function neuerMurkel(a) { m = { x: 4, y: -1, fx: 4, fy: -1, dir: [0, 1], ziel: null, t: 0, dauer: 0, graebt: false, puste: maxPuste(), pack: [], freude: 0, aua: 0, ...a }; m.fx = m.x; m.fy = m.y; }
 weltBauen(); neuerMurkel(stand.ich || {});
@@ -297,12 +302,12 @@ function oben() {
   }
   hud();
 }
-function umkippen() {
+function umkippen(gerufen) {
   const weg = Math.ceil(m.pack.length / 2);
   m.pack.sort(() => Math.random() - .5); m.pack.splice(0, weg);
   const rest = m.pack; neuerMurkel({ pack: rest }); schwarz = 1.4; bomben = [];
   ton(300, .9, 'triangle', .2, 70); oben(); speichern();
-  melde(weg ? 'Puste alle! Ein Freund zog dich hoch, aber ' + weg + (weg > 1 ? ' Schätze sind' : ' Schatz ist') + ' weg.' : 'Puste alle! Ein Freund hat dich hochgezogen.');
+  melde(gerufen ? 'Ein Freund hat dich hochgezogen.' + (weg ? ' Verloren: ' + weg + (weg > 1 ? ' Schätze.' : ' Schatz.') : '') : weg ? 'Puste alle! Ein Freund zog dich hoch, aber ' + weg + (weg > 1 ? ' Schätze sind' : ' Schatz ist') + ' weg.' : 'Puste alle! Ein Freund hat dich hochgezogen.');
 }
 
 // Felsbrocken wackeln erst und fallen dann
@@ -316,7 +321,7 @@ function felsen(dt) {
       b.fertig = true; verliere(22); m.aua = 1; wackeln = 9; krumel(b.x, b.fy, 18, '#a89a90'); geraeusch(.3, .6, 400); melde('Autsch! Ein Brocken auf den Helm.'); continue;
     }
     const u = Math.floor(b.fy);
-    if (zelle(b.x, u + 1) !== 0) { setze(b.x, u, 3); b.fertig = true; krumel(b.x, u, 6, '#a89a90'); geraeusch(.18, .4, 300); }
+    if (zelle(b.x, u + 1) !== 0 || istStation(b.x, u)) { if (!istStation(b.x, u)) setze(b.x, u, 3); b.fertig = true; krumel(b.x, u, 6, '#a89a90'); geraeusch(.18, .4, 300); }
   }
   brocken = brocken.filter(b => !b.fertig);
 }
@@ -347,7 +352,6 @@ function gewinnen() {
   const alt = m; m = { x: 4, y: -1, puste: maxPuste(), pack: alt.pack }; const felder = [...geaendert]; geaendert.clear(); speichern();
   m = alt; felder.forEach(([k, v]) => geaendert.set(k, v)); siegBild = true;
 }
-let siegBild = false;
 
 function krumel(x, y, zahl, farbe) {
   const e = SCHICHTEN[schicht(Math.max(0, y))].erde;
@@ -658,9 +662,11 @@ function pausieren() {
   if (offen) return;
   $('vitrine').innerHTML = FUNDE.map((n, i) => `<div><canvas width="104" height="104"></canvas>${stand.funde.includes(i) ? n : 'Noch versteckt'}</div>`).join('');
   document.querySelectorAll('#vitrine canvas').forEach((b, i) => { const k = b.getContext('2d'); k.translate(52, 54); k.scale(2.1, 2.1); if (stand.funde.includes(i)) maleFund(k, i); else { k.fillStyle = '#3b211544'; k.font = '800 28px "Baloo 2",sans-serif'; k.textAlign = 'center'; k.fillText('?', 0, 10); } });
+  $('hilfeKnopf').hidden = m.y < 0;
   zeige('pause'); speichern();
 }
 $('pauseKnopf').onclick = pausieren;
+$('hilfeKnopf').onclick = () => { schliessen(); umkippen(true); };
 $('los').onclick = () => { tonStart(); $('start').hidden = true; $('hud').hidden = false; schliessen(); if (!stand.gesehen.start) { stand.gesehen.start = 1; melde('Finger ziehen und halten: Murkel läuft und gräbt.'); } };
 $('neueWelt').onclick = () => { siegBild = false; geaendert.clear(); weltBauen(); brocken = []; bomben = []; neuerMurkel({ pack: m.pack }); schwarz = 1.4; schliessen(); oben(); speichern(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!siegBild) { pausieren(); speichern(); } if (ac) ac.suspend(); } });

@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <title>Sternenfresser</title>
 <meta name="claude:search" content="Ein Handyspiel für einen Daumen: Eine Rakete kreist um Planeten, ein Tipp lässt sie los und sie fliegt zum nächsten, während von unten ein Monster mit großen Zähnen alles auffrisst. Mit Sternen, Werkstatt, Raketen-Lackierungen, Aufgaben und fünf farbigen Sektoren. Endlosspiel, Weltraum, Geschicklichkeit, Orbit-Hüpfer, Arcade.">
+<meta property="og:title" content="Sternenfresser">
+<meta property="og:description" content="Hüpf von Planet zu Planet, bevor das Monster dich erwischt.">
+<meta property="og:image" content="https://xnorift.github.io/bilder/sternenfresser.jpg">
+<link rel="icon" href="../bilder/icon.png">
+<link rel="apple-touch-icon" href="../bilder/icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
 <style>
@@ -221,6 +226,7 @@ addEventListener('resize', groesse); groesse();
 
 // ---------- Spielzustand ----------
 const TEMPO = 430;
+let rekordVorher = 0, weitVorher = 0; // Rekord beim Start der Runde
 let zustand = 'menue', zeit = 0, planeten, sterne, dinge, brocken, loecher, teilchen, texte;
 let rakete, monster, kamera, punkte, serie, lauf, sektor, mix, wackeln, blitz, todZeit, naechsterIndex;
 
@@ -356,7 +362,7 @@ function landen(p) {
   punkte += plus;
   $('punkte').textContent = punkte;
   erklaere(p.art);
-  if (stand.weit > 3 && p.n === stand.weit + 1) { ansage('So weit warst du noch nie!'); ton(660, .4, 'square', .06, 990); }
+  if (weitVorher > 3 && p.n === weitVorher + 1) { ansage('So weit warst du noch nie!'); ton(660, .4, 'square', .06, 990); }
   const s = Math.floor(p.n / PLANETEN_PRO_SEKTOR);
   if (s > sektor) { sektor = s; ansage(SEKTOREN[s % SEKTOREN.length].name); ton(330, .7, 'triangle', .15, 660); if (!ruhig) blitz = .5; }
   while (planeten[planeten.length - 1].n < p.n + 5) neuerPlanet();
@@ -674,7 +680,7 @@ function malen() {
     if (p.art === 'kristall' && r.an === p && r.dauer > 2.4 && !ruhig) c.translate(zufall(-2, 2), zufall(-2, 2));
     c.scale(g, 2 - g); c.drawImage(p.bild, -p.r * 2, -p.r * 2, p.r * 4, p.r * 4); gesicht(p);
     c.restore();
-    if (p.n === stand.weit && p.n > 3) { // Fahne am bisher weitesten Planeten
+    if (p.n === weitVorher && p.n > 3) { // Fahne am bisher weitesten Planeten
       c.fillStyle = '#fff3dc'; c.fillRect(p.x - 1.5, p.y - p.r - 26, 3, 28); c.fillStyle = '#ff5a5f'; c.beginPath(); c.moveTo(p.x + 1, p.y - p.r - 26); c.lineTo(p.x + 21, p.y - p.r - 19); c.lineTo(p.x + 1, p.y - p.r - 12); c.fill();
     }
   }
@@ -758,7 +764,7 @@ function bild(jetzt) {
 // ---------- Menüs ----------
 function zeige(id) { for (const t of document.querySelectorAll('.tafel')) t.hidden = t.id !== id; }
 function starten() {
-  neueRunde();
+  neueRunde(); rekordVorher = stand.rekord; weitVorher = stand.weit;
   zeige(); $('menue').hidden = true; $('hud').hidden = false;
   $('punkte').textContent = 0; $('hudSterne').textContent = 0; tankZeichen = -1; hinweisBis = 0;
   zustand = 'spiel'; ton(330, .3, 'triangle', .15, 660);
@@ -770,14 +776,15 @@ function zumMenue() {
 }
 function zeigeEnde() {
   zustand = 'ende';
-  const neu = punkte > stand.rekord, fehlt = stand.rekord - punkte;
-  stand.rekord = Math.max(stand.rekord, punkte); stand.weit = Math.max(stand.weit, rakete.hoechster); speichern();
+  const neu = punkte > rekordVorher, fehlt = stand.rekord - punkte;
+  rekordSichern();
   $('endeTitel').textContent = neu ? 'Neuer Rekord!' : rakete.grund;
   $('endePunkte').textContent = punkte;
   $('endeText').textContent = (neu ? rakete.grund + '. ' : fehlt === 0 ? 'Genau dein Rekord! ' : 'Noch ' + fehlt + ' bis zum Rekord (' + stand.rekord + '). ') + 'Planeten: ' + rakete.hoechster + ', Volltreffer: ' + lauf.treffer + ', Sterne: ' + lauf.stern + '.';
   $('hud').hidden = true; zeige('ende');
 }
-function pausieren() { if (zustand === 'spiel') { zustand = 'pause'; zeige('pause'); speichern(); } }
+function rekordSichern() { stand.rekord = Math.max(stand.rekord, punkte); stand.weit = Math.max(stand.weit, rakete.hoechster); speichern(); }
+function pausieren() { if (zustand === 'spiel') { zustand = 'pause'; zeige('pause'); rekordSichern(); } }
 function tonText() { $('tonKnopf').textContent = $('pauseTon').textContent = stand.ton ? 'Ton an' : 'Ton aus'; }
 function tonUm() { stand.ton = !stand.ton; if (stand.ton) tonStart(); else if (ac) ac.suspend(); tonText(); speichern(); }
 

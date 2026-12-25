@@ -1,0 +1,17 @@
+{
+  "name": "norift Spiele",
+  "short_name": "Spiele",
+  "lang": "de",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#1b0a1d",
+  "theme_color": "#1b0a1d",
+  "icons": [
+    {
+      "src": "/bilder/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
