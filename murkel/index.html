@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Murkel</title>
+<meta name="description" content="Grab dich mit Maulwurf Murkel bis zum Herz der Erde. Direkt im Browser spielbar.">
+<meta property="og:title" content="Murkel">
+<meta property="og:description" content="Grab dich mit einem Maulwurf bis zum Herz der Erde.">
+<meta property="og:image" content="https://xnorift.github.io/bilder/murkel.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#3b2115;--creme:#fff4da;--orange:#f58a2b;--gelb:#ffd257}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#2a1710;overscroll-behavior:none}
+body{color:var(--ink);font:600 17px/1.35 "Baloo 2",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas#feld{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+h1,h2{margin:0;font-weight:800;line-height:1}
+[hidden]{display:none!important}
+button{font:800 19px/1.1 "Baloo 2",system-ui,sans-serif;min-height:48px;border:0;border-radius:16px;padding:10px 18px;color:var(--ink);background:var(--creme);box-shadow:0 4px 0 #0004;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #0004}
+button:focus-visible{outline:3px solid #2f7fd0;outline-offset:2px}
+button.haupt{background:var(--orange);font-size:25px;min-height:62px;width:100%}
+button:disabled{opacity:.42;cursor:default}
+#hud{position:fixed;inset:0;pointer-events:none;padding:12px}
+#oben{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;max-width:520px;margin:auto}
+#puste{height:30px;border-radius:15px;background:#2a1710cc;overflow:hidden;position:relative}
+#puste i{display:block;height:100%;background:#7ed957;transition:width .15s}
+#puste.knapp i{background:#ff5b45}
+#puste b{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:16px;text-shadow:0 1px 3px #000}
+.chip{background:var(--creme);border-radius:15px;padding:2px 13px;font-weight:800;font-size:18px;line-height:26px;white-space:nowrap}
+.muenze::before{content:"";display:inline-block;width:.8em;height:.8em;border-radius:50%;background:var(--gelb);box-shadow:inset 0 0 0 .13em #d9931c;margin-right:.3em;vertical-align:-.06em}
+#zweite{grid-column:1/-1;display:flex;gap:8px;align-items:center}
+#zweite button{pointer-events:auto;margin-left:auto;min-height:44px;width:48px;padding:0;display:grid;place-items:center}
+#knoepfe{position:fixed;left:12px;right:12px;bottom:18px;display:flex;gap:10px;justify-content:center;pointer-events:none}
+#knoepfe button{pointer-events:auto;min-height:58px;font-size:20px}
+#knoepfe #ladenKnopf,#knoepfe #liftKnopf{background:var(--orange)}
+#meldung{position:fixed;left:16px;right:16px;top:112px;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
+#meldung span{display:inline-block;background:#2a1710ee;color:var(--creme);padding:9px 16px;border-radius:16px;max-width:360px}
+#meldung.an{opacity:1}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:clamp(24px,7vh,70px) 18px 26px;pointer-events:none}
+#start h1{font-size:clamp(76px,24vw,124px);color:var(--orange);-webkit-text-stroke:12px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink)}
+#start p{margin:4px 0 0;font-size:20px;font-weight:800}
+#start div:last-child{width:100%;max-width:360px;pointer-events:auto}
+.tafel{position:fixed;inset:0;overflow-y:auto;background:#2a1710bb;display:grid;place-items:center;padding:14px}
+.tafel>div{width:100%;max-width:410px;background:var(--creme);border-radius:26px;padding:20px;display:grid;gap:12px}
+.tafel button{background:#ecd9b0}.tafel button.haupt{background:var(--orange)}
+.tafel h2{font-size:34px}.tafel p{margin:0}
+.kopf{display:flex;justify-content:space-between;align-items:center}
+.kopf .muenze{font-size:25px;font-weight:800}
+.zeile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:2px solid #3b211522}
+.zeile b{font-weight:800;font-size:19px;display:block;line-height:1.15}
+.zeile small{font-size:15px}
+.zeile button{min-width:92px;background:var(--gelb)}
+#vitrine{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#vitrine div{background:#ecd9b0;border-radius:14px;text-align:center;font-size:13px;line-height:1.1;padding:4px 2px 7px}
+#vitrine canvas{width:52px;height:52px;display:block;margin:auto}
+#stationen{display:grid;gap:9px}
+#stationen button{background:var(--gelb)}
+</style>
+</head>
+<body>
+<canvas id="feld" aria-label="Spielfeld: Finger ziehen, um Murkel zu steuern"></canvas>
+
+<div id="hud" hidden>
+  <div id="oben">
+    <div id="puste"><i></i><b></b></div>
+    <span class="chip muenze" id="geld"></span>
+    <div id="zweite"><span class="chip" id="tiefe"></span><span class="chip" id="rucksack"></span>
+      <button id="pauseKnopf" aria-label="Pause"><svg width="18" height="20" fill="currentColor"><rect width="6" height="20" rx="2"/><rect x="12" width="6" height="20" rx="2"/></svg></button></div>
+  </div>
+  <div id="knoepfe"><button id="ladenKnopf">Laden</button><button id="liftKnopf">Aufzug</button><button id="bombeKnopf"></button></div>
+</div>
+<div id="meldung" role="status"><span></span></div>
+
+<div id="start">
+  <div><h1>Murkel</h1><p>Grab dich bis zum Herz der Erde</p></div>
+  <div><button class="haupt" id="los">Losgraben</button></div>
+</div>
+
+<div class="tafel" id="laden" hidden><div>
+  <div class="kopf"><h2>Laden</h2><span class="muenze" id="ladenGeld"></span></div>
+  <div id="waren"></div>
+  <button data-zu>Weiter graben</button>
+</div></div>
+<div class="tafel" id="lift" hidden><div>
+  <h2>Aufzug</h2><div id="stationen"></div><button data-zu>Hier bleiben</button>
+</div></div>
+<div class="tafel" id="pause" hidden><div>
+  <h2>Pause</h2>
+  <p>Finger ziehen und halten: Murkel läuft und gräbt. Oben wird alles verkauft und die Puste wieder voll.</p>
+  <h2 style="font-size:24px">Murkels Fundstücke</h2><div id="vitrine"></div>
+  <button class="haupt" data-zu>Weiter</button>
+  <button id="tonKnopf"></button>
+</div></div>
+<div class="tafel" id="sieg" hidden><div>
+  <h2>Das Herz der Erde!</h2>
+  <p id="siegText"></p>
+  <button class="haupt" id="neueWelt">Neue, härtere Welt</button>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const feld = $('feld'), c = feld.getContext('2d');
+const TAU = Math.PI * 2, G = 50, BREIT = 15, TIEF = 180, STATION = 30, LIFT = 7;
+const klemme = (w, a, b) => Math.max(a, Math.min(b, w));
+const zufall = (a, b) => a + Math.random() * (b - a);
+const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- Speicherstand ----------
+const stand = { samen: Math.floor(Math.random() * 1e9), welt: 0, geld: 0, stufen: { krallen: 0, puste: 0, ruck: 0, lampe: 0, nase: 0 }, bomben: 1, funde: [], stationen: [], weg: [], tiefste: 0, ton: true, gesehen: {}, ich: null };
+try { Object.assign(stand, JSON.parse(localStorage.getItem('murkel') || '{}')); } catch (e) {}
+const geaendert = new Map(stand.weg); // Felder, die nicht mehr so sind wie am Anfang
+function speichern() {
+  stand.weg = [...geaendert]; stand.ich = { x: m.x, y: m.y, puste: m.puste, pack: m.pack };
+  try { localStorage.setItem('murkel', JSON.stringify(stand)); } catch (e) {}
+}
+
+// ---------- Inhalte ----------
+const SCHICHTEN = [
+  { name: 'Wiesenerde', erde: [150, 96, 56], gang: [70, 41, 27], hart: 1 },
+  { name: 'Wurzelreich', erde: [128, 74, 82], gang: [58, 30, 40], hart: 1.6 },
+  { name: 'Eishöhlen', erde: [92, 146, 178], gang: [31, 56, 84], hart: 2.4 },
+  { name: 'Pilzgrotte', erde: [58, 120, 108], gang: [20, 48, 52], hart: 3.4 },
+  { name: 'Glutkammern', erde: [138, 56, 44], gang: [54, 18, 22], hart: 4.6 },
+  { name: 'Goldkern', erde: [176, 126, 48], gang: [66, 38, 20], hart: 6 },
+];
+const ERZE = [
+  { name: 'Kohle', wert: 4, farbe: '#33303a', hell: '#6b6675' },
+  { name: 'Kupfer', wert: 9, farbe: '#e07a3f', hell: '#ffb98a' },
+  { name: 'Silber', wert: 20, farbe: '#c4d2dc', hell: '#ffffff' },
+  { name: 'Gold', wert: 45, farbe: '#ffc62e', hell: '#fff0a8' },
+  { name: 'Rubin', wert: 95, farbe: '#f0365a', hell: '#ffa3b4' },
+  { name: 'Smaragd', wert: 170, farbe: '#22c57c', hell: '#a9ffd6' },
+  { name: 'Diamant', wert: 320, farbe: '#7be9ff', hell: '#ffffff' },
+];
+const FUNDE = ['Alte Münze', 'Urknochen', 'Ammonit', 'Teekanne', 'Rostiger Schlüssel', 'Taschenuhr', 'Krone', 'Drachenei'];
+const WAREN = [
+  ['krallen', 'Schärfere Krallen', 'Gräbt schneller. Ab Stufe 4 auch durch Stein', [40, 160, 520, 1500, 4000, 9000]],
+  ['puste', 'Mehr Puste', 'Murkel hält länger durch', [30, 120, 400, 1200, 3200, 7000]],
+  ['ruck', 'Größerer Rucksack', 'Platz für 5 Schätze mehr', [30, 120, 380, 1100, 3000]],
+  ['lampe', 'Hellere Lampe', 'Du siehst weiter im Dunkeln', [50, 250, 900]],
+  ['nase', 'Feine Nase', 'Zeigt dir den Weg zu Fundstücken', [150]],
+];
+const maxPuste = () => 60 + stand.stufen.puste * 30;
+const maxPack = () => 10 + stand.stufen.ruck * 5;
+const wert = i => ERZE[i].wert * (1 + stand.welt);
+
+// ---------- Welt: jedes Feld wird aus dem Samen ausgerechnet ----------
+// 0 leer, 1 Erde, 2 Stein, 3 Felsbrocken, 4 Gas, 5 Lava, 10+ Erz, 30+ Fundstück, 50 Herz
+function wuerfel(x, y, k = 0) {
+  let h = (stand.samen ^ Math.imul(x + 101, 374761393) ^ Math.imul(y + 57, 668265263) ^ Math.imul(k + 7, 2147483629)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h = Math.imul(h ^ (h >>> 16), 1597334677);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}
+const nr = (x, y) => y * BREIT + x;
+const schicht = y => klemme(Math.floor(y / STATION), 0, 5);
+const istStation = (x, y) => y > 0 && y < TIEF && y % STATION === 0 && Math.abs(x - LIFT) <= 1;
+let fundOrte;
+function weltBauen() {
+  fundOrte = new Map();
+  FUNDE.forEach((_, i) => {
+    const y = 9 + i * 22 + Math.floor(wuerfel(i, 0, 5) * 9), x = Math.floor(wuerfel(i, 0, 6) * BREIT);
+    fundOrte.set(nr(y % STATION < 2 ? 2 : x, y), i);
+  });
+}
+function urzustand(x, y) {
+  if (y === TIEF) return x === LIFT ? 50 : 1;
+  if (istStation(x, y)) return 0;
+  const f = fundOrte.get(nr(x, y));
+  if (f !== undefined) return 30 + f;
+  const s = schicht(y), w = wuerfel(x, y), naheStation = Math.abs(x - LIFT) < 3 && (y % STATION < 3 || y % STATION > 26);
+  if (y > 5 && wuerfel(x >> 2, y >> 1, 1) < .09) return 0; // Höhle
+  if (w < .1 + s * .006) { // Erz, tiefer = wertvoller
+    const t = y / STATION * 1.05 + wuerfel(x, y, 2) * 1.7 - .35;
+    return 10 + klemme(Math.floor(t), 0, 6);
+  }
+  if (y < 3 || naheStation) return 1;
+  if (w < .16 + s * .012) return 2;
+  if (w < .2 + s * .014) return 3;
+  if (s > 0 && w > .975) return 4;
+  if (s > 3 && w > .93) return 5;
+  return 1;
+}
+function zelle(x, y) {
+  if (y < 0) return 0;
+  if (x < 0 || x >= BREIT || y > TIEF) return 99;
+  const g = geaendert.get(nr(x, y));
+  return g === undefined ? urzustand(x, y) : g;
+}
+const setze = (x, y, w) => geaendert.set(nr(x, y), w);
+
+// ---------- Murkel ----------
+let m, teilchen = [], texte = [], brocken = [], bomben = [], zeit = 0, wackeln = 0, offen = 'start', richtung = null, schwarz = 0;
+function neuerMurkel(a) { m = { x: 4, y: -1, fx: 4, fy: -1, dir: [0, 1], ziel: null, t: 0, dauer: 0, graebt: false, puste: maxPuste(), pack: [], freude: 0, aua: 0, ...a }; m.fx = m.x; m.fy = m.y; }
+weltBauen(); neuerMurkel(stand.ich || {});
+const amLift = () => m.x === LIFT && (m.y === -1 || (m.y > 0 && istStation(m.x, m.y)));
+
+function schritt(dt) {
+  zeit += dt;
+  m.freude = Math.max(0, m.freude - dt); m.aua = Math.max(0, m.aua - dt); wackeln = Math.max(0, wackeln - dt * 20); schwarz = Math.max(0, schwarz - dt * 2);
+  for (const t of teilchen) { t.x += t.vx * dt; t.y += t.vy * dt; t.vy += (t.g ?? 9) * dt; t.leben -= dt * 1.7; }
+  teilchen = teilchen.filter(t => t.leben > 0);
+  for (const t of texte) { t.y -= dt * .9; t.leben -= dt * .8; }
+  texte = texte.filter(t => t.leben > 0);
+  if (offen) return;
+
+  if (m.ziel) {
+    m.t += dt;
+    const [zx, zy] = m.ziel, a = Math.min(1, m.t / m.dauer);
+    if (m.graebt) {
+      const stoss = Math.sin(a * Math.PI * 4) * .07 + .1;
+      m.fx = m.x + m.dir[0] * stoss; m.fy = m.y + m.dir[1] * stoss;
+      if (Math.random() < dt * 22) krumel(zx, zy, 1);
+      if (a >= 1) { ausgraben(zx, zy); if (m.ziel) { m.graebt = false; m.t = 0; m.dauer = .1; } }
+    } else {
+      m.fx = m.x + (zx - m.x) * a; m.fy = m.y + (zy - m.y) * a;
+      if (a >= 1) { m.x = zx; m.y = zy; m.fx = zx; m.fy = zy; m.ziel = null; angekommen(); }
+    }
+  }
+  if (!m.ziel && !offen && richtung) losgehen(richtung);
+  felsen(dt);
+  for (const b of bomben) if ((b.t -= dt) <= 0) knall(b);
+  bomben = bomben.filter(b => b.t > 0);
+  if (m.puste <= 0 && !offen) umkippen();
+}
+
+function losgehen([dx, dy]) {
+  m.dir = [dx, dy];
+  const x = m.x + dx, y = m.y + dy;
+  if (x < 0 || x >= BREIT || y < -1 || y > TIEF) return;
+  const z = zelle(x, y);
+  if (z === 0) { m.ziel = [x, y]; m.graebt = false; m.t = 0; m.dauer = .13; return; }
+  if (z === 3 || (z === 2 && stand.stufen.krallen < 4)) {
+    if (!stand.gesehen['hart' + z]) { stand.gesehen['hart' + z] = 1; melde(z === 3 ? 'Felsbrocken! Grab drumherum, sonst fällt er dir auf den Kopf.' : 'Stein! Den knackst du nur mit Dynamit oder besseren Krallen.'); }
+    return;
+  }
+  m.ziel = [x, y]; m.graebt = true; m.t = 0;
+  m.dauer = .25 * SCHICHTEN[schicht(y)].hart * (1 + stand.welt * .4) / (1 + stand.stufen.krallen * .6) * (z === 2 ? 2 : 1);
+  geraeusch(.09, .22, 700 + Math.random() * 400);
+}
+function verliere(p) { m.puste = Math.max(0, m.puste - p); hud(); }
+function ausgraben(x, y) {
+  const z = zelle(x, y);
+  verliere(1 + schicht(y) * .35);
+  krumel(x, y, 9); geraeusch(.12, .3, 500);
+  if (z === 50) { m.ziel = null; return gewinnen(); }
+  setze(x, y, 0);
+  einsammeln(z, x, y);
+  if (z === 4) { verliere(12); m.aua = .7; for (let i = 0; i < 16; i++) teilchen.push({ x: x + .5, y: y + .5, vx: zufall(-2, 2), vy: zufall(-2, 2), g: -1, r: zufall(6, 13), leben: 1.3, farbe: '#b9e04c' }); melde('Puh, Stinkgas! Das kostet Puste.'); ton(140, .5, 'sawtooth', .08, 70); }
+  if (z === 5) { verliere(18); m.aua = .7; wackeln = 7; krumel(x, y, 14, '#ff8a2b'); melde('Heiß, heiß, heiß! Lava kostet viel Puste.'); ton(300, .4, 'sawtooth', .1, 80); }
+}
+function einsammeln(z, x, y) {
+  if (z >= 10 && z < 30) {
+    const i = z - 10;
+    if (m.pack.length >= maxPack()) {
+      const klein = m.pack.indexOf(Math.min(...m.pack));
+      if (m.pack[klein] >= i) return melde('Rucksack voll! Ab nach oben zum Verkaufen.');
+      m.pack[klein] = i;
+      melde('Rucksack voll: ' + ERZE[i].name + ' gegen Billigeres getauscht.');
+    } else m.pack.push(i);
+    m.freude = .6; schrift(x, y, ERZE[i].name, ERZE[i].hell); krumel(x, y, 8, ERZE[i].hell);
+    ton(420 + i * 90, .12, 'triangle', .18); ton(640 + i * 130, .25, 'sine', .14, undefined, .07); hud();
+  }
+  if (z >= 30 && z < 50) {
+    const i = z - 30, neu = !stand.funde.includes(i), lohn = (60 + i * 90) * (1 + stand.welt);
+    if (neu) stand.funde.push(i);
+    stand.geld += lohn; m.freude = 1.5; krumel(x, y, 24, '#ffe58a');
+    melde(FUNDE[i] + ' gefunden! +' + lohn + ' Münzen' + (neu ? ' (' + stand.funde.length + ' von 8)' : ''));
+    [523, 659, 784, 1047].forEach((f, k) => ton(f, .3, 'triangle', .16, f, k * .1)); hud(); speichern();
+  }
+}
+function angekommen() {
+  verliere(m.y < 0 ? 0 : .2);
+  const t = m.y + 1;
+  if (t > stand.tiefste) { stand.tiefste = t; if (m.y > 0 && m.y % STATION === 0) { melde('Neue Schicht: ' + SCHICHTEN[schicht(m.y)].name); ton(262, .8, 'triangle', .16, 524); } }
+  if (m.y > 0 && istStation(m.x, m.y) && !stand.stationen.includes(m.y)) {
+    stand.stationen.push(m.y); melde('Aufzug entdeckt! Jetzt kommst du schnell hoch und wieder runter.');
+    ton(392, .5, 'triangle', .2, 784); speichern();
+  }
+  if (m.y === -1) oben();
+  if (m.puste > 0 && m.puste < maxPuste() * .25 && !m.gewarnt) { m.gewarnt = true; melde('Die Puste wird knapp, geh lieber zurück!'); ton(330, .15, 'square', .06); ton(330, .15, 'square', .06, 330, .2); }
+  hud();
+}
+function oben() {
+  m.gewarnt = false; m.puste = maxPuste();
+  if (m.pack.length) {
+    const summe = m.pack.reduce((s, i) => s + wert(i), 0);
+    stand.geld += summe; schrift(m.x, m.y - .6, '+' + summe, '#fff0a8', 30);
+    melde(m.pack.length + ' Schätze verkauft: +' + summe + ' Münzen');
+    m.pack.forEach((_, i) => { teilchen.push({ x: m.x + .5, y: m.y, vx: zufall(-3, 3), vy: zufall(-7, -3), r: 6, leben: 1.4, farbe: '#ffd257' }); if (i < 9) ton(700 + i * 70, .12, 'triangle', .12, undefined, i * .06); });
+    m.pack = []; m.freude = 1.2; speichern();
+    if (!stand.gesehen.laden) { stand.gesehen.laden = 1; setTimeout(() => melde('Im Laden machst du Murkel stärker.'), 2300); }
+  }
+  hud();
+}
+function umkippen() {
+  const weg = Math.ceil(m.pack.length / 2);
+  m.pack.sort(() => Math.random() - .5); m.pack.splice(0, weg);
+  const rest = m.pack; neuerMurkel({ pack: rest }); schwarz = 1.4; bomben = [];
+  ton(300, .9, 'triangle', .2, 70); oben(); speichern();
+  melde(weg ? 'Puste alle! Ein Freund zog dich hoch, aber ' + weg + (weg > 1 ? ' Schätze sind' : ' Schatz ist') + ' weg.' : 'Puste alle! Ein Freund hat dich hochgezogen.');
+}
+
+// Felsbrocken wackeln erst und fallen dann
+function felsen(dt) {
+  for (let y = Math.max(0, m.y - 7); y < Math.min(TIEF, m.y + 7); y++) for (let x = 0; x < BREIT; x++)
+    if (zelle(x, y) === 3 && zelle(x, y + 1) === 0 && !brocken.some(b => b.x === x && b.y === y) && !brocken.some(b => b.x === x && b.y === y + 1)) brocken.push({ x, y, fy: y, t: .75 });
+  for (const b of brocken) {
+    if (b.t > 0) { b.t -= dt; if (b.t <= 0) { if (zelle(b.x, b.y) !== 3) b.fertig = true; else setze(b.x, b.y, 0); } continue; }
+    b.fy += dt * 9;
+    if (Math.abs(m.fx - b.x) < .6 && Math.abs(m.fy - b.fy) < .7) {
+      b.fertig = true; verliere(22); m.aua = 1; wackeln = 9; krumel(b.x, b.fy, 18, '#a89a90'); geraeusch(.3, .6, 400); melde('Autsch! Ein Brocken auf den Helm.'); continue;
+    }
+    const u = Math.floor(b.fy);
+    if (zelle(b.x, u + 1) !== 0) { setze(b.x, u, 3); b.fertig = true; krumel(b.x, u, 6, '#a89a90'); geraeusch(.18, .4, 300); }
+  }
+  brocken = brocken.filter(b => !b.fertig);
+}
+function bombeLegen() {
+  if (offen || stand.bomben < 1) return;
+  if (m.y < 0) return melde('Dynamit zündest du besser unter der Erde.');
+  stand.bomben--; bomben.push({ x: m.x, y: m.y, t: 1.7 }); melde('Weg da!'); ton(900, .1, 'square', .05); hud();
+}
+function knall(b) {
+  wackeln = ruhig ? 0 : 14; geraeusch(.6, .9, 600); ton(120, .5, 'sine', .35, 35);
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const x = b.x + dx, y = b.y + dy, z = zelle(x, y);
+    if (dx * dx + dy * dy > 5 || y < 0 || z === 99 || z === 50) continue;
+    if (z) krumel(x, y, 4);
+    setze(x, y, 0); if (z >= 10) einsammeln(z, x, y);
+  }
+  krumel(b.x, b.y, 26, '#ffb52e');
+  if (Math.hypot(m.x - b.x, m.y - b.y) < 2.3) { verliere(15); m.aua = 1; }
+  speichern();
+}
+function gewinnen() {
+  zeige('sieg'); m.freude = 99; krumel(LIFT, TIEF, 60, '#ffe58a');
+  const lohn = 2500 * (1 + stand.welt); stand.geld += lohn;
+  $('siegText').textContent = 'Murkel hat es geschafft, 180 Meter tief! Du bekommst ' + lohn + ' Münzen. Fundstücke: ' + stand.funde.length + ' von 8. In der nächsten Welt ist die Erde härter, aber alles ist mehr wert. Dein Werkzeug behältst du.';
+  [392, 523, 659, 784, 1047, 1319].forEach((f, k) => ton(f, .5, 'triangle', .18, f, k * .14));
+  // schon jetzt umstellen, damit beim Schließen nichts verloren geht
+  stand.welt++; stand.samen = Math.floor(Math.random() * 1e9); stand.stationen = []; stand.tiefste = 0;
+  const alt = m; m = { x: 4, y: -1, puste: maxPuste(), pack: alt.pack }; const felder = [...geaendert]; geaendert.clear(); speichern();
+  m = alt; felder.forEach(([k, v]) => geaendert.set(k, v)); siegBild = true;
+}
+let siegBild = false;
+
+function krumel(x, y, zahl, farbe) {
+  const e = SCHICHTEN[schicht(Math.max(0, y))].erde;
+  for (let i = 0; i < zahl; i++) teilchen.push({ x: x + zufall(.2, .8), y: y + zufall(.2, .8), vx: zufall(-3, 3), vy: zufall(-4, 1), r: zufall(2, 5), leben: zufall(.5, 1.1), farbe: farbe || rgb(e.map(v => v * zufall(.8, 1.3))) });
+}
+function schrift(x, y, text, farbe, gr = 20) { texte.push({ x: x + .5, y, text, farbe, gr, leben: 1 }); }
+
+// ---------- Ton ----------
+let ac, laut, musik = 0, naechste = 0;
+function tonStart() {
+  if (!stand.ton) return;
+  try {
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); laut = ac.createGain(); laut.gain.value = .5; laut.connect(ac.destination); }
+    if (ac.state !== 'running') ac.resume().catch(() => {});
+  } catch (e) {}
+}
+const hoerbar = () => ac && stand.ton && ac.state === 'running';
+function ton(f, dauer, art, v, bis = f, spaeter = 0) {
+  if (!hoerbar()) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + spaeter;
+  o.type = art; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(bis, t + dauer);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + dauer);
+  o.connect(g); g.connect(laut); o.start(t); o.stop(t + dauer);
+}
+function geraeusch(dauer, v, tief) {
+  if (!hoerbar()) return;
+  const b = ac.createBuffer(1, ac.sampleRate * dauer, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = b; f.type = 'lowpass'; f.frequency.value = tief; g.gain.value = v; s.connect(f); f.connect(g); g.connect(laut); s.start();
+}
+setInterval(() => { // ruhige Musik, je tiefer desto dunkler
+  if (!hoerbar() || document.hidden || offen === 'pause') return;
+  const s = musik++, tiefer = 2 ** (-schicht(Math.max(0, m.y)) * 2 / 12), moll = [0, 3, 7, 10, 12, 15], dur = [0, 4, 7, 9, 12, 16], l = m.y < 0 ? dur : moll;
+  const grund = [196, 174.6, 146.8, 164.8][(s >> 4) % 4] * tiefer;
+  if (s % 8 === 0) ton(grund / 2, 1.6, 'triangle', .12);
+  if (wuerfel(s % 32, 3, 9) < .55) ton(grund * 2 ** (l[Math.floor(wuerfel(s % 32, 4, 9) * 6)] / 12), .5, 'sine', .055);
+}, 260);
+
+// ---------- Anzeige ----------
+function hud() {
+  const p = m.puste / maxPuste();
+  $('puste').firstElementChild.style.width = p * 100 + '%'; $('puste').lastElementChild.textContent = 'Puste ' + Math.ceil(m.puste);
+  $('puste').classList.toggle('knapp', p < .25);
+  $('geld').textContent = stand.geld;
+  $('tiefe').textContent = m.y < 0 ? 'Oben' : m.y + 1 + ' m';
+  $('rucksack').textContent = 'Rucksack ' + m.pack.length + '/' + maxPack();
+  $('ladenKnopf').hidden = m.y !== -1; $('liftKnopf').hidden = !amLift() || !stand.stationen.length;
+  $('bombeKnopf').hidden = m.y < 0 || !stand.bomben; $('bombeKnopf').textContent = 'Dynamit ' + stand.bomben;
+}
+let meldeUhr;
+function melde(t) { $('meldung').firstElementChild.textContent = t; $('meldung').classList.add('an'); clearTimeout(meldeUhr); meldeUhr = setTimeout(() => $('meldung').classList.remove('an'), 2600); }
+function zeige(id) { offen = id; richtung = null; finger = null; for (const t of document.querySelectorAll('.tafel')) t.hidden = t.id !== id; }
+
+// ---------- Malen ----------
+let S = 1, vw = 400, vh = 800, dpr = 1, kx = 0, ky = 0;
+const dunkel = document.createElement('canvas'), d2 = dunkel.getContext('2d');
+function groesse() {
+  dpr = Math.min(devicePixelRatio || 1, 2); feld.width = innerWidth * dpr; feld.height = innerHeight * dpr;
+  S = klemme(Math.min(innerWidth / 400, innerHeight / 560), .6, 2); vw = innerWidth / S; vh = innerHeight / S;
+  dunkel.width = Math.ceil(vw / 4); dunkel.height = Math.ceil(vh / 4);
+}
+addEventListener('resize', groesse); groesse();
+const rgb = f => 'rgb(' + f.map(v => Math.round(klemme(v, 0, 255))).join() + ')';
+const misch = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+function farbe(y, art) { // weicher Übergang zwischen den Schichten
+  const s = schicht(Math.max(0, y)), rest = (y - s * STATION) / STATION;
+  return s < 5 && rest > .87 ? misch(SCHICHTEN[s][art], SCHICHTEN[s + 1][art], (rest - .87) / .15) : SCHICHTEN[s][art];
+}
+function ecken(k, x, y, b, h, r) { // Rechteck, jede Ecke eigener Radius (lo, ro, ru, lu)
+  k.beginPath(); k.moveTo(x + r[0], y); k.lineTo(x + b - r[1], y); k.quadraticCurveTo(x + b, y, x + b, y + r[1]); k.lineTo(x + b, y + h - r[2]); k.quadraticCurveTo(x + b, y + h, x + b - r[2], y + h);
+  k.lineTo(x + r[3], y + h); k.quadraticCurveTo(x, y + h, x, y + h - r[3]); k.lineTo(x, y + r[0]); k.quadraticCurveTo(x, y, x + r[0], y); k.closePath();
+}
+const kreis = (k, x, y, r, f) => { k.fillStyle = f; k.beginPath(); k.arc(x, y, r, 0, TAU); k.fill(); };
+const oval = (k, x, y, a, b, f, w = 0) => { k.fillStyle = f; k.beginPath(); k.ellipse(x, y, a, b, w, 0, TAU); k.fill(); };
+const vieleck = (k, f, ...p) => { k.fillStyle = f; k.beginPath(); for (let i = 0; i < p.length; i += 2) k.lineTo(p[i], p[i + 1]); k.closePath(); k.fill(); };
+
+function maleErz(x, y, i) {
+  const e = ERZE[i], px = x * G, py = y * G;
+  for (let k = 0; k < 3; k++) {
+    const w = wuerfel(x, y, 20 + k), ex = px + [15, 33, 24][k] + w * 4 - 2, ey = py + [18, 20, 35][k] + w * 4 - 2, r = 7 + w * 3;
+    if (i < 4) { kreis(c, ex + 1, ey + 2, r, '#0004'); vieleck(c, e.farbe, ex - r, ey, ex - r * .5, ey - r * .85, ex + r * .6, ey - r * .8, ex + r, ey + r * .1, ex + r * .4, ey + r * .9, ex - r * .6, ey + r * .8); vieleck(c, e.hell, ex - r * .6, ey - r * .1, ex - r * .3, ey - r * .6, ex + r * .3, ey - r * .55); }
+    else { vieleck(c, '#0004', ex - r + 1, ey + 2, ex + 1, ey - r * 1.2 + 2, ex + r + 1, ey + 2, ex + 1, ey + r * 1.3 + 2); vieleck(c, e.farbe, ex - r, ey, ex, ey - r * 1.25, ex + r, ey, ex, ey + r * 1.25); vieleck(c, e.hell, ex - r, ey, ex, ey - r * 1.25, ex, ey - r * .1); }
+  }
+  const f = (zeit * .6 + wuerfel(x, y, 30) * 5) % 5;
+  if (f < .6) { const g = Math.sin(f / .6 * Math.PI) * 7, a = px + 32, b = py + 14; vieleck(c, '#fff', a - g, b, a - 1.5, b - 1.5, a, b - g, a + 1.5, b - 1.5, a + g, b, a + 1.5, b + 1.5, a, b + g, a - 1.5, b + 1.5); }
+}
+function maleFund(k, i) { // Mitte bei 0,0, etwa 36 groß
+  if (i === 0) { kreis(k, 0, 0, 16, '#c98a1b'); kreis(k, -1, -1, 13, '#ffd257'); vieleck(k, '#c98a1b', 0, -9, 3, -2, 9, -2, 4, 2, 6, 9, 0, 5, -6, 9, -4, 2, -9, -2, -3, -2); }
+  if (i === 1) { k.save(); k.rotate(-.7); k.fillStyle = '#fff3dc'; k.fillRect(-12, -4, 24, 8); for (const s of [-1, 1]) for (const t of [-1, 1]) kreis(k, s * 13, t * 5, 6, '#fff3dc'); k.fillStyle = '#d9c39c'; k.fillRect(-10, 1, 20, 3); k.restore(); }
+  if (i === 2) { kreis(k, 0, 0, 17, '#b56a3c'); k.strokeStyle = '#ffd9a8'; k.lineWidth = 3.5; k.beginPath(); for (let a = 0; a < 15; a += .3) k.lineTo(Math.cos(a) * a, Math.sin(a) * a); k.stroke(); }
+  if (i === 3) { oval(k, 0, 4, 13, 11, '#4aa3c7'); k.strokeStyle = '#4aa3c7'; k.lineWidth = 4; k.beginPath(); k.arc(13, 3, 6, -1.4, 1.4); k.stroke(); vieleck(k, '#4aa3c7', -9, 8, -20, -4, -16, -6, -9, 0); oval(k, 0, -6, 8, 3, '#2f7597'); kreis(k, 0, -10, 3, '#fff3dc'); kreis(k, -3, 3, 3, '#fff3dc'); kreis(k, 4, 6, 2.5, '#fff3dc'); }
+  if (i === 4) { k.save(); k.rotate(.7); k.strokeStyle = '#b5552b'; k.lineWidth = 5; k.beginPath(); k.arc(-10, 0, 6, 0, TAU); k.moveTo(-4, 0); k.lineTo(17, 0); k.moveTo(10, 0); k.lineTo(10, 7); k.moveTo(15, 0); k.lineTo(15, 8); k.stroke(); k.restore(); }
+  if (i === 5) { kreis(k, 0, -15, 4, '#c98a1b'); kreis(k, 0, 2, 15, '#e0a52e'); kreis(k, 0, 2, 11, '#fffaf0'); k.strokeStyle = '#3b2115'; k.lineWidth = 2.5; k.beginPath(); k.moveTo(0, -5); k.lineTo(0, 2); k.lineTo(6, 5); k.stroke(); }
+  if (i === 6) { vieleck(k, '#ffc62e', -17, 11, -18, -9, -8, 0, 0, -14, 8, 0, 18, -9, 17, 11); k.fillStyle = '#d9931c'; k.fillRect(-17, 8, 34, 6); kreis(k, 0, 3, 3.5, '#f0365a'); kreis(k, -10, 5, 2.5, '#7be9ff'); kreis(k, 10, 5, 2.5, '#7be9ff'); }
+  if (i === 7) { oval(k, 0, 1, 13, 17, '#7a4bc9'); oval(k, -4, -5, 4, 6, '#a27bea', .4); for (const [x, y] of [[4, 4], [-5, 8], [5, -7]]) kreis(k, x, y, 2.6, '#ffd257'); }
+}
+function maleBrocken(px, py) {
+  vieleck(c, '#6f625d', px + 4, py + 30, px + 8, py + 10, px + 24, py + 3, px + 42, py + 10, px + 47, py + 30, px + 38, py + 46, px + 12, py + 47);
+  vieleck(c, '#a89a90', px + 7, py + 27, px + 11, py + 12, px + 24, py + 6, px + 38, py + 12, px + 36, py + 28, px + 20, py + 34);
+  vieleck(c, '#c9bdb2', px + 12, py + 18, px + 15, py + 12, px + 25, py + 9, px + 24, py + 16);
+}
+
+function maleFelder() {
+  const y0 = Math.max(0, Math.floor(ky / G)), y1 = Math.min(TIEF + 6, Math.ceil((ky + vh) / G)), x0 = Math.floor(kx / G), x1 = Math.ceil((kx + vw) / G);
+  for (let y = y0; y <= y1; y++) {
+    const gang = farbe(y, 'gang'), erde = farbe(y, 'erde'), s = schicht(y);
+    c.fillStyle = rgb(gang); c.fillRect(x0 * G, y * G, (x1 - x0 + 1) * G, G + 1);
+    for (let x = x0; x <= x1; x++) {
+      const z = zelle(x, y), px = x * G, py = y * G, w = wuerfel(x, y, 11);
+      if (z === 0) {
+        if (w < .25) kreis(c, px + 12 + w * 90, py + 20, 3 + w * 10, '#0002');
+        if (s === 3 && w > .72 && zelle(x, y + 1) !== 0) { // Leuchtpilz
+          c.fillStyle = '#e8ffe9'; c.fillRect(px + 22, py + 32, 6, 18); c.fillStyle = '#5ff0c0'; c.beginPath(); c.arc(px + 25, py + 34, 13, Math.PI, TAU); c.fill(); kreis(c, px + 21, py + 28, 2.5, '#fff');
+        }
+        if (s === 1 && w > .7 && zelle(x, y - 1) !== 0) { c.strokeStyle = '#a8755a'; c.lineWidth = 3; c.beginPath(); c.moveTo(px + 18, py); c.quadraticCurveTo(px + 28, py + 12, px + 17, py + 26); c.moveTo(px + 34, py); c.lineTo(px + 31, py + 13); c.stroke(); }
+        if (s === 2 && w > .6 && zelle(x, y - 1) !== 0) { vieleck(c, '#d9f6ff', px + 10, py, px + 22, py, px + 16, py + 24); vieleck(c, '#a9dff2', px + 27, py, px + 37, py, px + 32, py + 15); }
+        continue;
+      }
+      if (z === 3) { maleBrocken(px + (brocken.some(b => b.t > 0 && b.x === x && b.y === y) ? zufall(-2, 2) : 0), py); continue; }
+      const rand = z === 99, o = zelle(x, y - 1) === 0 && y > 0, u = zelle(x, y + 1) === 0, l = zelle(x - 1, y) === 0, r = zelle(x + 1, y) === 0, R = 15;
+      ecken(c, px, py, G + 1, G + 1, [o && l ? R : 0, o && r ? R : 0, u && r ? R : 0, u && l ? R : 0]);
+      c.fillStyle = rgb(erde.map(v => rand ? v * .5 : v * (.985 + w * .03))); c.fill();
+      if (o) { c.fillStyle = '#ffffff38'; c.fillRect(px + (l ? 12 : 0), py, G - (l ? 12 : 0) - (r ? 12 : 0), 5); }
+      if (u) { c.fillStyle = '#00000030'; c.fillRect(px + (l ? 12 : 0), py + G - 7, G - (l ? 12 : 0) - (r ? 12 : 0), 7); }
+      if (rand) continue;
+      if (z === 1 || z === 4) {
+        if (w < .5) oval(c, px + 8 + w * 60, py + 14 + w * 40, 5, 3.5, '#0000001f'); if (w > .4) oval(c, px + w * 40, py + 37, 4, 3, '#ffffff26');
+        if (z === 4) for (let k = 0; k < 3; k++) kreis(c, px + 15 + k * 10, py + 26 + Math.sin(zeit * 2 + k * 2) * 6, 4 + k, '#c6ea5599');
+      }
+      if (z === 2) { ecken(c, px + 3, py + 3, G - 6, G - 6, [11, 11, 11, 11]); c.fillStyle = '#5c5560'; c.fill(); ecken(c, px + 5, py + 4, G - 12, G - 16, [10, 10, 14, 14]); c.fillStyle = '#827a87'; c.fill(); c.strokeStyle = '#5c5560'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(px + 14, py + 12); c.lineTo(px + 23, py + 20); c.lineTo(px + 20, py + 31); c.stroke(); }
+      if (z === 5) { ecken(c, px + 3, py + 3, G - 6, G - 6, [14, 14, 14, 14]); c.fillStyle = '#ff5a1f'; c.fill(); for (let k = 0; k < 3; k++) kreis(c, px + 14 + k * 11, py + 25 + Math.sin(zeit * 1.7 + k + x) * 9, 6, '#ffc23d'); }
+      if (z >= 10 && z < 30) maleErz(x, y, z - 10);
+      if (z >= 30 && z < 50) { kreis(c, px + 25, py + 25, 23, '#0004'); c.save(); c.translate(px + 25, py + 25); c.rotate(Math.sin(zeit * 2) * .1); maleFund(c, z - 30); c.restore(); }
+      if (z === 50) maleHerz(px + 25, py + 25);
+    }
+  }
+  for (const y of [30, 60, 90, 120, 150]) if (y * G > ky - 100 && y * G < ky + vh + 50) station(y);
+}
+function maleHerz(x, y) {
+  const g = 1 + Math.sin(zeit * 4) * .09; c.save(); c.translate(x, y); c.scale(g, g);
+  for (let i = 3; i; i--) kreis(c, 0, 0, 24 + i * 9, '#ffd25722');
+  c.fillStyle = '#ff4d6d'; c.beginPath(); c.moveTo(0, 23); c.bezierCurveTo(-36, -2, -20, -27, 0, -11); c.bezierCurveTo(20, -27, 36, -2, 0, 23); c.fill(); oval(c, -10, -8, 5, 3.5, '#ffc2cd', -.6); c.restore();
+}
+function station(y) {
+  const x = LIFT * G, py = y * G, an = stand.stationen.includes(y);
+  c.fillStyle = '#6b4128'; c.fillRect(x - 46, py + 42, 142, 8); c.fillRect(x - 42, py, 7, 44); c.fillRect(x + 85, py, 7, 44); c.fillStyle = '#8f5b38'; c.fillRect(x - 50, py - 2, 150, 7);
+  c.fillStyle = '#c0392f'; c.fillRect(x + 3, py + 4, 44, 39); c.fillStyle = '#7d221d'; c.fillRect(x + 8, py + 9, 34, 34); c.fillStyle = '#f0b53c'; for (let i = 0; i < 4; i++) c.fillRect(x + 11 + i * 8, py + 9, 2.5, 34);
+  kreis(c, x - 18, py + 13, 6, an ? '#ffe58a' : '#5a4a44'); kreis(c, x + 68, py + 13, 6, an ? '#ffe58a' : '#5a4a44');
+}
+function maleOben() {
+  if (ky > 30) return;
+  const g = c.createLinearGradient(0, -vh, 0, 0); g.addColorStop(0, '#58b8dc'); g.addColorStop(.75, '#ffe9b8'); g.addColorStop(1, '#ffd49a');
+  c.fillStyle = g; c.fillRect(kx - 30, ky - 30, vw + 60, -ky + 30);
+  const p = kx * .5;
+  kreis(c, p + vw * .72, -300, 44, '#fff6cf');
+  for (const [x, y, r] of [[60, -390, 24], [290, -440, 30], [560, -370, 26]]) { const wx = p + (x + zeit * 5) % 800 - 100; for (const [a, b, q] of [[-1, .3, .7], [0, 0, 1], [1.1, .25, .75]]) kreis(c, wx + a * r, y + b * r, r * q, '#ffffffd9'); }
+  for (const [f, h, t, l] of [['#a9cf8a', 120, .35, 260], ['#7fb963', 70, .2, 190]]) { c.fillStyle = f; c.beginPath(); c.moveTo(kx - 30, 5); for (let x = kx - 30; x <= kx + vw + 30; x += 16) c.lineTo(x, -h - Math.sin((x - kx * t) / l * 2.2) * h * .38); c.lineTo(kx + vw + 30, 5); c.fill(); }
+  // Baum
+  c.fillStyle = '#7a4a2c'; c.fillRect(11.6 * G, -120, 22, 124); for (const [x, y, r, f] of [[11.8, -140, 52, '#3f8f45'], [11.1, -118, 36, '#3f8f45'], [12.6, -122, 38, '#3f8f45'], [11.7, -158, 34, '#5cb055']]) kreis(c, x * G, y, r, f); for (const [x, y] of [[11.2, -130], [12.4, -145], [12, -108]]) kreis(c, x * G, y, 6, '#ff5b45');
+  // Murkels Hügelhaus mit Laden
+  c.fillStyle = '#9a6238'; c.beginPath(); c.moveTo(-12, 3); c.bezierCurveTo(6, -122, 144, -122, 166, 3); c.fill(); c.fillStyle = '#6fb352'; c.beginPath(); c.moveTo(12, -52); c.bezierCurveTo(36, -112, 116, -112, 142, -50); c.quadraticCurveTo(120, -68, 104, -54); c.quadraticCurveTo(88, -72, 70, -56); c.quadraticCurveTo(48, -72, 12, -52); c.fill();
+  c.fillStyle = '#5c3820'; c.fillRect(108, -122, 16, 36); for (let i = 0; i < 3; i++) { const q = (zeit * .4 + i / 3) % 1; c.globalAlpha = (1 - q) * .6; kreis(c, 116 + Math.sin(q * 6) * 7, -126 - q * 50, 6 + q * 9, '#fff'); } c.globalAlpha = 1;
+  c.fillStyle = '#5c3820'; c.beginPath(); c.arc(60, -26, 21, Math.PI, 0); c.lineTo(81, 3); c.lineTo(39, 3); c.fill(); c.fillStyle = '#f58a2b'; c.beginPath(); c.arc(60, -25, 16, Math.PI, 0); c.lineTo(76, 3); c.lineTo(44, 3); c.fill(); kreis(c, 71, -13, 2.6, '#5c3820');
+  kreis(c, 112, -28, 14, '#5c3820'); kreis(c, 112, -28, 10, '#ffe58a'); c.fillStyle = '#5c3820'; c.fillRect(110.5, -38, 3, 20); c.fillRect(102, -29.5, 20, 3);
+  // Aufzugturm
+  const x = LIFT * G; c.fillStyle = '#6b4128'; c.fillRect(x - 6, -96, 8, 98); c.fillRect(x + 48, -96, 8, 98); vieleck(c, '#c0392f', x - 18, -92, x + 25, -124, x + 68, -92); kreis(c, x + 25, -82, 9, '#5a4a44'); kreis(c, x + 25, -82, 4, '#c9bdb2'); c.fillStyle = '#5a4a44'; c.fillRect(x + 24, -78, 2.5, 34); c.fillStyle = '#c0392f'; c.fillRect(x + 4, -46, 42, 47); c.fillStyle = '#7d221d'; c.fillRect(x + 9, -40, 32, 41); c.fillStyle = '#f0b53c'; for (let i = 0; i < 4; i++) c.fillRect(x + 12 + i * 8, -40, 2.5, 41);
+}
+function maleGras() {
+  if (ky > 60) return;
+  for (let x = Math.floor(kx / G) - 1; x <= (kx + vw) / G + 1; x++) {
+    const px = x * G; c.fillStyle = '#5fa84a'; c.fillRect(px, -5, G + 1, 13);
+    for (let i = 0; i < 5; i++) { const w = wuerfel(x + 50, i, 40), g = px + i * 10, n = Math.sin(zeit * 1.6 + x + i) * 2; vieleck(c, i % 2 ? '#5fa84a' : '#79c25d', g, -2, g + 9, -2, g + 4 + n, -9 - w * 9); vieleck(c, '#5fa84a', g, 7, g + 10, 7, g + 5, 11 + w * 8); }
+    const w = wuerfel(x + 50, 9, 41); if (w > .6 && x > 3) { c.fillStyle = '#4b8c3b'; c.fillRect(px + 24, -20, 2.5, 18); for (let i = 0; i < 5; i++) kreis(c, px + 25 + Math.cos(i * 1.26) * 5, -22 + Math.sin(i * 1.26) * 5, 3.6, w > .8 ? '#ff7f9f' : '#fff'); kreis(c, px + 25, -22, 3, '#ffd257'); }
+  }
+}
+function maleMurkel() {
+  const [dx, dy] = m.dir, geht = m.ziel && !m.graebt, x = m.fx * G + 25, y = m.fy * G + 27 + (geht ? Math.abs(Math.sin(zeit * 22)) * -4 : Math.sin(zeit * 3) * .8) - (m.freude > 0 ? Math.abs(Math.sin(zeit * 12)) * 5 : 0);
+  c.save(); c.translate(x, y); if (m.aua > 0 && !ruhig) c.translate(zufall(-2, 2), 0);
+  oval(c, 0, 21, 17, 4, '#0003');
+  c.rotate(dx * .1);
+  oval(c, -9, 19, 7, 4, '#f2a08f'); oval(c, 9, 19, 7, 4, '#f2a08f');
+  oval(c, 0, 3, 19, 19, '#4a3f57'); oval(c, -3, 0, 14, 14, '#5d506c'); oval(c, 0, 10, 11, 9, '#8a7a96');
+  // Schaufelpfoten
+  const g = m.graebt ? Math.sin(zeit * 34) : 0;
+  for (const s of [-1, 1]) {
+    const hx = m.graebt && dx ? dx * (17 + g * s * 6) : s * 17 + dx * 2, hy = m.graebt ? (dy ? dy * 15 + g * s * 7 : s * 6) : 7 + (geht ? Math.sin(zeit * 22) * s * 4 : 0) - (m.freude > 0 ? 15 : 0);
+    oval(c, hx, hy, 7.5, 6.5, '#f2a08f'); c.strokeStyle = '#fff4da'; c.lineWidth = 2.4; c.lineCap = 'round'; const w = m.graebt ? Math.atan2(dy, dx) : m.freude > 0 ? -1.57 : 1.2;
+    for (const f of [-.6, 0, .6]) { c.beginPath(); c.moveTo(hx + Math.cos(w + f) * 6, hy + Math.sin(w + f) * 6); c.lineTo(hx + Math.cos(w + f) * 10, hy + Math.sin(w + f) * 10); c.stroke(); }
+  }
+  const nx = dx * 5, ny = dy > 0 ? 3 : dy < 0 ? -2 : 0;
+  // Brille und Augen
+  for (const s of [-1, 1]) {
+    const ex = s * 7 + nx * .8, ey = -4 + ny * .6; kreis(c, ex, ey, 6.6, '#f58a2b'); kreis(c, ex, ey, 4.9, '#fff');
+    if (m.aua > 0) { c.strokeStyle = '#2a1710'; c.lineWidth = 2; c.beginPath(); c.moveTo(ex - 2.5, ey - 2.5); c.lineTo(ex + 2.5, ey + 2.5); c.moveTo(ex + 2.5, ey - 2.5); c.lineTo(ex - 2.5, ey + 2.5); c.stroke(); }
+    else if (zeit % 3.7 < .12) { c.fillStyle = '#5d506c'; c.fillRect(ex - 5, ey - 5, 10, 5); }
+    else kreis(c, ex + dx * 1.6, ey + dy * 1.6, 2.6, '#2a1710');
+  }
+  oval(c, nx * 1.5, 5 + ny, 6.5, 5, '#ff8fa0'); oval(c, nx * 1.5 - 2, 3.5 + ny, 2, 1.4, '#ffd0d6');
+  if (m.freude > 0) { c.fillStyle = '#2a1710'; c.beginPath(); c.arc(nx, 11 + ny, 4, 0, Math.PI); c.fill(); }
+  // Helm mit Lampe
+  c.fillStyle = '#d99a1c'; c.beginPath(); c.arc(0, -9, 16, Math.PI, 0); c.fill(); c.fillStyle = '#ffd257'; c.beginPath(); c.arc(-1, -10, 14, Math.PI, 0); c.fill(); ecken(c, -18, -11, 36, 5, [3, 3, 3, 3]); c.fillStyle = '#d99a1c'; c.fill();
+  kreis(c, nx, -16, 5, '#6b4128'); kreis(c, nx, -16, 3.6, '#fffbe0');
+  c.restore();
+  // Feine Nase
+  if (stand.stufen.nase && m.y >= 0) {
+    let best, bd = 1e9; for (const [k, i] of fundOrte) { const fx = k % BREIT, fy = Math.floor(k / BREIT), d = Math.hypot(fx - m.x, fy - m.y); if (zelle(fx, fy) === 30 + i && d < bd) { bd = d; best = [fx, fy]; } }
+    if (best && bd > 1.5) { const w = Math.atan2(best[1] - m.fy, best[0] - m.fx), q = 38 + Math.sin(zeit * 5) * 3; c.save(); c.translate(x, y); c.rotate(w); vieleck(c, '#ff8fa0', q, -6, q + 11, 0, q, 6); c.restore(); }
+  }
+}
+function maleDunkel() {
+  const tief = klemme((m.fy + .5) / 4, 0, 1); if (tief <= 0) return;
+  const w = dunkel.width, h = dunkel.height; d2.globalCompositeOperation = 'source-over'; d2.clearRect(0, 0, w, h);
+  d2.fillStyle = 'rgba(14,7,12,' + tief * .93 + ')'; const obenY = Math.max(0, -ky / 4); d2.fillRect(0, obenY, w, h);
+  d2.globalCompositeOperation = 'destination-out';
+  const licht = (x, y, r, a = 1) => { const lx = (x * G - kx) / 4, ly = (y * G - ky) / 4, q = r * G / 4; if (ly < -q || ly > h + q || lx < -q || lx > w + q) return; const g = d2.createRadialGradient(lx, ly, q * .25, lx, ly, q); g.addColorStop(0, 'rgba(0,0,0,' + a + ')'); g.addColorStop(.6, 'rgba(0,0,0,' + a * .8 + ')'); g.addColorStop(1, 'rgba(0,0,0,0)'); d2.fillStyle = g; d2.fillRect(lx - q, ly - q, q * 2, q * 2); };
+  licht(m.fx + .5, m.fy + .5, 4 + stand.stufen.lampe * 1.3 + Math.sin(zeit * 7) * .05);
+  for (const y of stand.stationen) licht(LIFT + .5, y + .4, 2.8, .9);
+  for (let y = Math.max(0, Math.floor(ky / G)); y < (ky + vh) / G; y++) for (let x = 0; x < BREIT; x++) { const z = zelle(x, y); if (z === 5) licht(x + .5, y + .5, 1.5, .8); if (z === 50) licht(x + .5, y + .5, 5); if (z === 0 && schicht(y) === 3 && wuerfel(x, y, 11) > .72 && zelle(x, y + 1) !== 0) licht(x + .5, y + .7, 1.7, .75); }
+  for (const b of bomben) licht(b.x + .5, b.y + .5, 2);
+  c.drawImage(dunkel, kx, ky, vw, vh);
+}
+function malen(dt) {
+  const zx = klemme((m.fx + .5) * G - vw / 2, -30, Math.max(-30, BREIT * G + 30 - vw)), zy = (m.fy + .5) * G - vh * (m.fy < 0 ? .62 : .5);
+  const s = Math.min(1, dt * 7); kx += (zx - kx) * s; ky += (zy - ky) * s; if (vw > BREIT * G + 60) kx = (BREIT * G - vw) / 2;
+  if (Math.abs(zy - ky) > vh) ky = zy;
+  c.setTransform(S * dpr, 0, 0, S * dpr, 0, 0); c.translate(-kx + (wackeln ? zufall(-wackeln, wackeln) : 0), -ky + (wackeln ? zufall(-wackeln, wackeln) : 0));
+  maleOben(); maleFelder(); maleGras();
+  if (m.graebt && m.ziel) { const [x, y] = m.ziel, a = m.t / m.dauer; c.strokeStyle = '#0007'; c.lineWidth = 2.5; c.beginPath(); for (let i = 0; i < 5; i++) { const w = i * 1.26 + wuerfel(x, y, i), r = 22 * a; c.moveTo(x * G + 25, y * G + 25); c.lineTo(x * G + 25 + Math.cos(w) * r * .6, y * G + 25 + Math.sin(w) * r * .6); c.lineTo(x * G + 25 + Math.cos(w + .3) * r, y * G + 25 + Math.sin(w + .3) * r); } c.stroke(); }
+  for (const b of brocken) if (b.t <= 0) maleBrocken(b.x * G, b.fy * G);
+  for (const b of bomben) { const x = b.x * G + 25, y = b.y * G + 30, q = Math.sin(zeit * 25) > 0; for (const s of [-8, 0, 8]) { c.fillStyle = q ? '#ff6b57' : '#d6332b'; c.fillRect(x + s - 4, y - 10, 7, 24); } c.fillStyle = '#ffd257'; c.fillRect(x - 13, y - 1, 25, 5); kreis(c, x + 3, y - 18, 4 + zufall(0, 3), '#fff0a8'); }
+  maleMurkel();
+  for (const t of teilchen) { c.globalAlpha = Math.min(1, t.leben); kreis(c, t.x * G, t.y * G, t.r, t.farbe); } c.globalAlpha = 1;
+  maleDunkel();
+  c.textAlign = 'center'; c.lineJoin = 'round';
+  for (const t of texte) { c.globalAlpha = Math.min(1, t.leben * 2); c.font = '800 ' + t.gr + 'px "Baloo 2",sans-serif'; c.lineWidth = 6; c.strokeStyle = '#2a1710'; c.strokeText(t.text, t.x * G, t.y * G); c.fillStyle = t.farbe; c.fillText(t.text, t.x * G, t.y * G); }
+  c.globalAlpha = 1;
+  if (finger && finger.zug) { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalAlpha = .35; kreis(c, finger.ax, finger.ay, 46, '#fff4da'); c.globalAlpha = .8; kreis(c, finger.ax + (richtung?.[0] || 0) * 26, finger.ay + (richtung?.[1] || 0) * 26, 21, '#fff4da'); c.globalAlpha = 1; }
+  if (schwarz > 0) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(14,7,12,' + Math.min(1, schwarz) + ')'; c.fillRect(0, 0, feld.width, feld.height); }
+}
+
+// ---------- Steuerung ----------
+let finger = null;
+const achse = (x, y) => Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)];
+feld.addEventListener('pointerdown', e => {
+  e.preventDefault(); tonStart(); if (offen) return;
+  try { feld.setPointerCapture(e.pointerId); } catch (f) {}
+  finger = { id: e.pointerId, ax: e.clientX, ay: e.clientY, seit: performance.now(), zug: false };
+});
+feld.addEventListener('pointermove', e => {
+  if (!finger || e.pointerId !== finger.id) return;
+  const dx = e.clientX - finger.ax, dy = e.clientY - finger.ay, d = Math.hypot(dx, dy);
+  if (d > 14) { finger.zug = true; richtung = achse(dx, dy); }
+  if (d > 46) { finger.ax += dx * (1 - 46 / d); finger.ay += dy * (1 - 46 / d); }
+});
+function loslassen(e) {
+  if (!finger || e.pointerId !== finger.id) return;
+  if (!finger.zug && !richtung && !m.ziel && !offen) zumFinger(true); // kurzer Tipp = ein Schritt
+  finger = null; richtung = null;
+}
+feld.addEventListener('pointerup', loslassen); feld.addEventListener('pointercancel', loslassen);
+function zumFinger(einmal) {
+  const dx = finger.ax / S + kx - (m.fx + .5) * G, dy = finger.ay / S + ky - (m.fy + .5) * G;
+  if (Math.hypot(dx, dy) < 28) { if (!einmal) richtung = null; return; }
+  if (einmal) losgehen(achse(dx, dy)); else richtung = achse(dx, dy);
+}
+const TASTEN = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+let taste = '';
+addEventListener('keydown', e => {
+  if (e.code === 'Escape') { if (offen === 'start' || offen === 'sieg') return; if (offen) schliessen(); else pausieren(); }
+  if (offen) return;
+  if (TASTEN[e.code]) { e.preventDefault(); tonStart(); taste = e.code; richtung = TASTEN[e.code]; }
+  if (e.code === 'Space' && !e.repeat) { e.preventDefault(); bombeLegen(); }
+});
+addEventListener('keyup', e => { if (e.code === taste) { taste = ''; richtung = null; } });
+addEventListener('pointerup', tonStart);
+
+// ---------- Tafeln ----------
+function laden() {
+  $('ladenGeld').textContent = stand.geld;
+  $('waren').innerHTML = WAREN.map(([id, name, text, preise]) => { const s = stand.stufen[id], p = preise[s]; return `<div class="zeile"><div><b>${name} ${s ? '(Stufe ' + s + ')' : ''}</b><small>${text}</small></div><button data-ware="${id}" ${p === undefined || p > stand.geld ? 'disabled' : ''}>${p === undefined ? 'Fertig' : '<span class="muenze">' + p + '</span>'}</button></div>`; }).join('')
+    + `<div class="zeile"><div><b>Dynamit (${stand.bomben})</b><small>Sprengt Stein und Brocken weg</small></div><button data-ware="bombe" ${stand.geld < 25 ? 'disabled' : ''}><span class="muenze">25</span></button></div>`;
+}
+$('waren').onclick = e => {
+  const id = e.target.closest('button')?.dataset.ware; if (!id) return;
+  const preis = id === 'bombe' ? 25 : WAREN.find(w => w[0] === id)[3][stand.stufen[id]];
+  if (preis === undefined || stand.geld < preis) return;
+  stand.geld -= preis; if (id === 'bombe') stand.bomben++; else stand.stufen[id]++;
+  m.puste = maxPuste(); ton(523, .12, 'triangle', .2); ton(784, .25, 'triangle', .2, undefined, .1); laden(); hud(); speichern();
+};
+function schliessen() { tonStart(); zeige(null); hud(); }
+document.querySelectorAll('[data-zu]').forEach(b => b.onclick = schliessen);
+$('ladenKnopf').onclick = () => { if (offen || m.ziel) return; laden(); zeige('laden'); };
+$('liftKnopf').onclick = () => {
+  if (offen || m.ziel) return;
+  $('stationen').innerHTML = [-1, ...[...stand.stationen].sort((a, b) => a - b)].filter(y => y !== m.y).map(y => `<button data-y="${y}">${y < 0 ? 'Nach oben' : y + ' m: ' + SCHICHTEN[schicht(y)].name}</button>`).join('');
+  zeige('lift');
+};
+$('stationen').onclick = e => {
+  const y = e.target.closest('button')?.dataset.y; if (y === undefined) return;
+  m.x = LIFT; m.y = +y; m.fx = m.x; m.fy = m.y; schwarz = 1.2; schliessen(); ton(200, .6, 'triangle', .15, m.y < 0 ? 500 : 100);
+  if (m.y === -1) oben(); hud(); speichern();
+};
+$('bombeKnopf').onclick = bombeLegen;
+function tonText() { $('tonKnopf').textContent = stand.ton ? 'Ton an' : 'Ton aus'; }
+$('tonKnopf').onclick = () => { stand.ton = !stand.ton; if (stand.ton) tonStart(); else if (ac) ac.suspend(); tonText(); speichern(); };
+function pausieren() {
+  if (offen) return;
+  $('vitrine').innerHTML = FUNDE.map((n, i) => `<div><canvas width="104" height="104"></canvas>${stand.funde.includes(i) ? n : 'Noch versteckt'}</div>`).join('');
+  document.querySelectorAll('#vitrine canvas').forEach((b, i) => { const k = b.getContext('2d'); k.translate(52, 54); k.scale(2.1, 2.1); if (stand.funde.includes(i)) maleFund(k, i); else { k.fillStyle = '#3b211544'; k.font = '800 28px "Baloo 2",sans-serif'; k.textAlign = 'center'; k.fillText('?', 0, 10); } });
+  zeige('pause'); speichern();
+}
+$('pauseKnopf').onclick = pausieren;
+$('los').onclick = () => { tonStart(); $('start').hidden = true; $('hud').hidden = false; schliessen(); if (!stand.gesehen.start) { stand.gesehen.start = 1; melde('Finger ziehen und halten: Murkel läuft und gräbt.'); } };
+$('neueWelt').onclick = () => { siegBild = false; geaendert.clear(); weltBauen(); brocken = []; bomben = []; neuerMurkel({ pack: m.pack }); schwarz = 1.4; schliessen(); oben(); speichern(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!siegBild) { pausieren(); speichern(); } if (ac) ac.suspend(); } });
+
+let letzte = 0;
+function bild(jetzt) {
+  requestAnimationFrame(bild);
+  const dt = Math.min(.05, (jetzt - letzte) / 1000 || 0); letzte = jetzt;
+  if (finger && !finger.zug && jetzt - finger.seit > 170) zumFinger();
+  schritt(dt); malen(dt);
+}
+if (stand.tiefste) $('los').textContent = 'Weiter graben';
+tonText(); hud(); requestAnimationFrame(bild);
+</script>
+</body>
+</html>
