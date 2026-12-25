@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Schleimis</title>
+<meta name="description" content="Lass Schleime ins Glas fallen und verschmelze gleiche zu immer größeren.">
+<meta property="og:title" content="Schleimis">
+<meta property="og:description" content="Zwei gleiche Schleime werden ein größerer. Schaffst du den König?">
+<meta property="og:image" content="https://xnorift.github.io/bilder/schleimis.jpg">
+<link rel="icon" href="../bilder/icon.png">
+<link rel="apple-touch-icon" href="../bilder/icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chewy&family=Nunito:wght@700&display=swap">
+<link rel="stylesheet" href="../gemeinsam.css">
+<style>
+:root{color-scheme:light;--ink:#3a1c4a;--grund:#ffc93d;--papier:#fff8e3;--knopf:#fff8e3;--akzent:#ff7eb0;--schleier:#3a1c4a99;--titel:Chewy;--text:Nunito}
+.tafel button:not(.haupt){background:#ffe08a}
+#hud{position:fixed;inset:0;pointer-events:none;padding:10px 14px}
+#punkte{position:absolute;left:14px;top:8px;font:44px/1 Chewy,system-ui,sans-serif}
+#rekord{position:absolute;left:14px;top:54px;font-size:15px}
+#pauseKnopf{position:absolute;right:14px;top:10px}
+#werkzeug{position:absolute;left:14px;right:14px;bottom:14px;display:flex;gap:10px;justify-content:center}
+#werkzeug button{pointer-events:auto;flex:1;max-width:190px;min-height:54px}
+#werkzeug .an{background:var(--akzent)}
+#meldung{top:84px}
+</style>
+</head>
+<body>
+<canvas id="feld" aria-label="Spielfeld: Finger ziehen zum Zielen, loslassen zum Fallenlassen"></canvas>
+<div id="hud" hidden>
+  <div id="punkte">0</div><div id="rekord"></div>
+  <button id="pauseKnopf" aria-label="Pause"><svg width="18" height="20" fill="currentColor"><rect width="6" height="20" rx="2"/><rect x="12" width="6" height="20" rx="2"/></svg></button>
+  <div id="werkzeug"><button id="ruettelKnopf"></button><button id="ploppKnopf"></button></div>
+</div>
+<div id="meldung" role="status"><span></span></div>
+<div id="start">
+  <button class="zurueck" onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button>
+  <div><h1>Schleimis</h1><p>Zwei gleiche werden ein größerer</p></div>
+  <div><button class="haupt" id="los">Spielen</button></div>
+</div>
+<div class="tafel" id="pause" hidden><div>
+  <h2>Pause</h2>
+  <p>Ziehen zum Zielen, loslassen zum Fallenlassen. Liegt ein Schleim zu lange über der Linie, ist Schluss. Für große Schleime bekommst du neue Helfer.</p>
+  <button class="haupt" id="weiter">Weiter</button>
+  <div class="reihe"><button id="neu">Neu anfangen</button><button id="tonKnopf"></button></div>
+  <button onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button>
+</div></div>
+<div class="tafel" id="ende" hidden><div>
+  <h2 id="endeTitel"></h2><div class="gross" id="endePunkte"></div><p id="endeText"></p>
+  <button class="haupt" id="nochmal">Nochmal</button>
+  <button onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button>
+</div></div>
+<script src="../gemeinsam.js"></script>
+<script>
+const feld = $('feld'), c = feld.getContext('2d');
+const SORTEN = [
+  { name: 'Tröpfli', r: 15, farbe: '#ff5d73' }, { name: 'Keimi', r: 20, farbe: '#ff9d3c' }, { name: 'Mausi', r: 26, farbe: '#b98cff' }, { name: 'Horni', r: 33, farbe: '#4cc9f0' },
+  { name: 'Schleifi', r: 41, farbe: '#ff8fc7' }, { name: 'Katzi', r: 50, farbe: '#7ed957' }, { name: 'Pilzi', r: 59, farbe: '#f6e3c0' }, { name: 'Stachli', r: 69, farbe: '#2fb8a4' },
+  { name: 'Brilli', r: 80, farbe: '#5b7cfa' }, { name: 'Funkli', r: 92, farbe: '#9b4fd8' }, { name: 'König Glibber', r: 105, farbe: '#ffd43b' },
+];
+const LINKS = 22, RECHTS = 378, HOCH = 480;
+const stand = standLaden('schleimis', { rekord: 0, groesster: 0, ton: true, spiel: null, erklaert: false });
+tonAn = stand.ton;
+
+let S = 1, vw = 400, vh = 800, dpr = 1, ox = 0, boden = 700, oben = 220;
+function groesse() {
+  dpr = Math.min(devicePixelRatio || 1, 2); feld.width = innerWidth * dpr; feld.height = innerHeight * dpr;
+  S = Math.min(innerWidth / 400, innerHeight / 700); vw = innerWidth / S; vh = innerHeight / S; ox = (vw - 400) / 2;
+  boden = vh - 80 / S - 14; oben = boden - HOCH;
+}
+addEventListener('resize', groesse); groesse();
+
+// y wird im Glas gemessen: 0 = Linie, HOCH = Boden. So passt ein Spielstand auf jeden Bildschirm.
+let kugeln = [], teilchen = [], texte = [], punkte, hand, danach, zielX, warten, gefahr, kette, kettenZeit, ruettel, plopp, helfer, zeit = 0, laeuft = false, rekordVorher = 0, groesster, ruettelZeit = 0;
+const neueHand = () => eins([0, 0, 0, 1, 1, 1, 2, 2, 3, 4]);
+function neu() {
+  kugeln = []; teilchen = []; texte = []; punkte = 0; hand = neueHand(); danach = neueHand(); zielX = 200; warten = 0; gefahr = 0; kette = 0; kettenZeit = 0; plopp = false; helfer = [1, 1]; groesster = 0; ruettelZeit = 0; rekordVorher = stand.rekord;
+}
+const kugel = (x, y, s, klein) => ({ x, y, px: x, py: y, s, r: SORTEN[s].r * (klein ? .55 : 1), alter: 0, blinz: zufall(1, 6), druck: 0 });
+function sichern() {
+  stand.rekord = Math.max(stand.rekord, punkte); stand.groesster = Math.max(stand.groesster, groesster);
+  if (laeuft) stand.spiel = { k: kugeln.map(b => [Math.round(b.x), Math.round(b.y), b.s]), punkte, hand, danach, helfer, groesster, rekordVorher };
+  standSichern('schleimis', stand);
+}
+
+// ---------- Physik ----------
+const H = 1 / 240;
+function physik() {
+  const wackel = ruettelZeit > 0 ? Math.sin(zeit * 55) * .55 : 0;
+  for (const b of kugeln) {
+    const vx = klemme((b.x - b.px) * .9985, -4, 4), vy = klemme((b.y - b.py) * .9985, -4, 5);
+    b.px = b.x; b.py = b.y; b.x += vx + wackel * zufall(.2, 1); b.y += vy + 1500 * H * H - (ruettelZeit > 0 ? zufall(0, .055) : 0);
+    b.r += (SORTEN[b.s].r - b.r) * .05; b.druck *= .97;
+  }
+  for (let n = 0; n < 4; n++) {
+    for (let i = 0; i < kugeln.length; i++) {
+      const a = kugeln[i]; if (a.weg) continue;
+      for (let j = i + 1; j < kugeln.length; j++) {
+        const b = kugeln[j]; if (b.weg) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, soll = a.r + b.r, q = dx * dx + dy * dy;
+        if (q >= soll * soll) continue;
+        if (a.s === b.s && a.alter > .05 && b.alter > .05) { verschmelzen(a, b); break; }
+        const d = Math.sqrt(q) || .01, tief = soll - d, ma = a.r * a.r, mb = b.r * b.r, nx = dx / d || 0, ny = dy / d || 1, ka = mb / (ma + mb) * tief * .8, kb = ma / (ma + mb) * tief * .8;
+        a.x -= nx * ka; a.y -= ny * ka; b.x += nx * kb; b.y += ny * kb;
+        a.px += (a.x - a.px) * .012; b.px += (b.x - b.px) * .012; a.druck = Math.max(a.druck, tief); b.druck = Math.max(b.druck, tief);
+      }
+    }
+    for (const b of kugeln) {
+      if (b.x < LINKS + b.r) b.x = LINKS + b.r; if (b.x > RECHTS - b.r) b.x = RECHTS - b.r;
+      if (b.y > HOCH - b.r) { b.y = HOCH - b.r; b.px += (b.x - b.px) * .03; }
+    }
+  }
+  if (kugeln.some(b => b.weg)) kugeln = kugeln.filter(b => !b.weg);
+}
+function verschmelzen(a, b) {
+  a.weg = b.weg = true;
+  const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, s = a.s + 1;
+  kette = kettenZeit > 0 ? kette + 1 : 1; kettenZeit = 1.1;
+  const plus = (s * (s + 1) / 2 + (s > 10 ? 100 : 0)) * kette; punkte += plus;
+  spritzer(x, y, 10 + s * 2, SORTEN[a.s].farbe, 60 + s * 22);
+  texte.push({ x: klemme(x, 70, 330), y, text: '+' + plus + (kette > 1 ? '  x' + kette : ''), gr: 20 + Math.min(16, s * 1.5 + kette * 2), leben: 1 });
+  ton(240 + kette * 60 + s * 18, .16, 'sine', .2, 420 + kette * 80 + s * 18); ton(160 + s * 8, .1, 'triangle', .14, 90);
+  if (s <= 10) {
+    const n = kugel(x, y, s, true); kugeln.push(n);
+    if (s > groesster) { groesster = s; if (s >= 4) melde(s > stand.groesster ? 'Neu entdeckt: ' + SORTEN[s].name + '!' : SORTEN[s].name + '!'); if (s === 10) for (let i = 0; i < 6; i++) ton([523, 659, 784, 1047, 1319, 1568][i], .4, 'triangle', .16, undefined, i * .1); }
+    if (s >= 6) { const w = helfer[0] <= helfer[1] ? 0 : 1; helfer[w]++; texte.push({ x: 200, y: 60, text: w ? '+1 Wegploppen' : '+1 Rütteln', gr: 26, leben: 1.6 }); }
+  } else { melde('Zwei Könige! Das gibt Riesenpunkte!'); spritzer(x, y, 70, '#fff', 400); }
+  hud();
+}
+function spritzer(x, y, zahl, farbe, v) { for (let i = 0; i < zahl; i++) { const w = zufall(0, TAU), t = zufall(.3, 1) * v; teilchen.push({ x, y, vx: Math.cos(w) * t, vy: Math.sin(w) * t - 60, r: zufall(2, 7), leben: zufall(.4, .9), farbe }); } }
+
+let rest = 0;
+function schritt(dt) {
+  zeit += dt;
+  for (const t of teilchen) { t.x += t.vx * dt; t.y += t.vy * dt; t.vy += 500 * dt; t.leben -= dt * 1.5; } teilchen = teilchen.filter(t => t.leben > 0);
+  for (const t of texte) { t.y -= 38 * dt; t.leben -= dt; } texte = texte.filter(t => t.leben > 0);
+  for (const b of kugeln) { b.alter += dt; if ((b.blinz -= dt) < -.13) b.blinz = zufall(2, 7); }
+  kettenZeit -= dt; ruettelZeit -= dt;
+  rest += dt; while (rest > H) { rest -= H; physik(); }
+  if (!laeuft) return;
+  warten -= dt;
+  // nur Schleime, die schon liegen, zählen für die Linie
+  const drueber = ruettelZeit <= 0 && kugeln.some(b => b.alter > 1.3 && b.y - b.r < 0);
+  gefahr = drueber ? gefahr + dt : Math.max(0, gefahr - dt * 2);
+  if (gefahr > 2.5) vorbei();
+}
+function fallen() {
+  if (!laeuft || warten > 0) return;
+  const r = SORTEN[hand].r;
+  kugeln.push(kugel(klemme(zielX, LINKS + r, RECHTS - r), -38, hand));
+  ton(330, .1, 'sine', .12, 200);
+  hand = danach; danach = neueHand(); warten = .55; sichern();
+}
+function vorbei() {
+  laeuft = false; const neuR = punkte > rekordVorher; stand.spiel = null; sichern();
+  ton(400, .8, 'triangle', .2, 80); krach(.4, .3, 500);
+  $('endeTitel').textContent = neuR ? 'Neuer Rekord!' : 'Glas voll!'; $('endePunkte').textContent = punkte;
+  $('endeText').textContent = 'Dein größter Schleim war ' + SORTEN[groesster].name + '.' + (neuR ? '' : ' Dein Rekord ist ' + stand.rekord + '.');
+  $('hud').hidden = true; zeige('ende');
+}
+function hud() {
+  $('punkte').textContent = punkte; $('rekord').textContent = 'Rekord ' + Math.max(stand.rekord, punkte);
+  $('ruettelKnopf').textContent = 'Rütteln ' + helfer[0]; $('ruettelKnopf').disabled = !helfer[0];
+  $('ploppKnopf').textContent = plopp ? 'Abbrechen' : 'Wegploppen ' + helfer[1]; $('ploppKnopf').disabled = !helfer[1]; $('ploppKnopf').classList.toggle('an', plopp);
+}
+
+// ---------- Malen ----------
+const dunkler = (f, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(f.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+function schleim(k, x, y, r, s, o = {}) {
+  const f = SORTEN[s].farbe, dk = dunkler(f, .72), ink = '#3a1c4a', q = klemme((o.druck || 0) * .05, 0, .06) + Math.sin(zeit * 2.4 + x) * .012;
+  k.save(); k.translate(x, y); k.scale(1 + q, 1 - q);
+  // Schmuck hinter dem Körper
+  if (s === 1) { k.strokeStyle = '#4c9a3c'; k.lineWidth = r * .13; k.beginPath(); k.moveTo(0, -r * .8); k.lineTo(0, -r * 1.12); k.stroke(); oval(k, -r * .24, -r * 1.14, r * .28, r * .14, '#6cc24a', .4); oval(k, r * .24, -r * 1.14, r * .28, r * .14, '#6cc24a', -.4); }
+  if (s === 2) for (const v of [-1, 1]) { kreis(k, v * r * .68, -r * .72, r * .36, dk); kreis(k, v * r * .68, -r * .72, r * .2, '#ffc4dd'); }
+  if (s === 5) for (const v of [-1, 1]) { vieleck(k, f, v * r * .92, -r * .35, v * r * .82, -r * 1.12, v * r * .2, -r * .9); vieleck(k, '#ffb3cf', v * r * .78, -r * .55, v * r * .74, -r * .95, v * r * .42, -r * .82); }
+  if (s === 7) for (let i = -3; i < 4; i++) { const w = -1.57 + i * .36; vieleck(k, '#ffd43b', Math.cos(w - .15) * r * .93, Math.sin(w - .15) * r * .93, Math.cos(w) * r * 1.17, Math.sin(w) * r * 1.17, Math.cos(w + .15) * r * .93, Math.sin(w + .15) * r * .93); }
+  if (s === 9) for (const v of [-1, 1]) { k.strokeStyle = dk; k.lineWidth = r * .06; k.beginPath(); k.moveTo(v * r * .3, -r * .85); k.lineTo(v * r * .5, -r * 1.12); k.stroke(); sternform(k, v * r * .5, -r * 1.12, r * .15, '#ffe45c', zeit); }
+  // Körper: Licht von links oben
+  kreis(k, 0, 0, r, dk); k.save(); k.beginPath(); k.arc(0, 0, r, 0, TAU); k.clip(); kreis(k, -r * .1, -r * .12, r * .96, f);
+  k.globalAlpha = .28; kreis(k, r * .42, r * .52, r * .13, '#fff'); kreis(k, -r * .55, r * .4, r * .09, '#fff'); kreis(k, r * .62, r * .1, r * .07, '#fff'); k.globalAlpha = 1; k.restore();
+  if (s === 6) { k.fillStyle = '#e8434f'; k.beginPath(); k.arc(0, -r * .2, r * 1.03, Math.PI * 1.06, Math.PI * 1.94); k.quadraticCurveTo(0, -r * .28, -r, -r * .38); k.fill(); for (const [a, b, g] of [[-.45, -.72, .16], [.15, -.9, .13], [.6, -.6, .14]]) kreis(k, a * r, b * r, g * r, '#fff'); }
+  k.globalAlpha = .65; oval(k, -r * .45, -r * .58, r * .24, r * .12, '#fff', -.7); k.globalAlpha = 1;
+  if (s === 3) { vieleck(k, '#fff3c9', -r * .17, -r * .85, 0, -r * 1.35, r * .17, -r * .85); k.strokeStyle = '#e6bb62'; k.lineWidth = r * .06; k.beginPath(); k.moveTo(-r * .1, -r * 1.02); k.lineTo(r * .12, -r * .97); k.stroke(); }
+  if (s === 4) { for (const v of [-1, 1]) vieleck(k, '#d6336c', r * .35, -r * .8, r * .35 + v * r * .36, -r * 1.02, r * .35 + v * r * .36, -r * .56); kreis(k, r * .35, -r * .8, r * .12, '#a61e4d'); }
+  if (s === 10) { vieleck(k, '#e8590c', -r * .5, -r * .72, -r * .58, -r * 1.2, -r * .26, -r * .95, 0, -r * 1.27, r * .26, -r * .95, r * .58, -r * 1.2, r * .5, -r * .72); for (const [a, b] of [[-.58, -1.2], [0, -1.27], [.58, -1.2]]) kreis(k, a * r, b * r, r * .07, '#fff'); kreis(k, 0, -r * .85, r * .09, '#4cc9f0'); }
+  // Gesicht
+  const e = r * .34, ey = -r * .04, g = r * .17, zu = o.blinz < 0, bx = o.bx || 0, by = o.by || 0;
+  for (const v of [-1, 1]) {
+    if (zu) { k.strokeStyle = ink; k.lineWidth = r * .08; k.lineCap = 'round'; k.beginPath(); k.arc(v * e, ey, g * .8, .2, Math.PI - .2); k.stroke(); continue; }
+    kreis(k, v * e, ey, g, ink); kreis(k, v * e - g * .3 + bx * g * .3, ey - g * .35 + by * g * .3, g * .4, '#fff');
+    if (s === 8) { k.strokeStyle = '#fff'; k.lineWidth = r * .07; k.beginPath(); k.arc(v * e, ey, g * 1.65, 0, TAU); k.stroke(); }
+  }
+  if (s === 8) { k.fillStyle = '#fff'; k.fillRect(-r * .08, ey - r * .03, r * .16, r * .06); }
+  k.globalAlpha = .5; oval(k, -r * .58, r * .22, r * .13, r * .08, '#ff5c93'); oval(k, r * .58, r * .22, r * .13, r * .08, '#ff5c93'); k.globalAlpha = 1;
+  k.fillStyle = k.strokeStyle = ink; k.beginPath();
+  if (o.angst) { k.ellipse(0, r * .34, r * .11, r * .15, 0, 0, TAU); k.fill(); }
+  else if (s % 3 === 2) { k.arc(0, r * .2, r * .2, 0, Math.PI); k.fill(); oval(k, 0, r * .33, r * .1, r * .05, '#ff7a9c'); }
+  else { k.lineWidth = r * .08; k.lineCap = 'round'; k.arc(0, r * .15, r * .15, .3, Math.PI - .3); k.stroke(); if (s % 3 === 1) { k.fillStyle = '#fff'; k.fillRect(r * .02, r * .28, r * .1, r * .1); } }
+  k.restore();
+}
+function hintergrund() {
+  c.fillStyle = '#ffc93d'; c.fillRect(0, 0, vw, vh);
+  c.fillStyle = '#ffb72b'; for (let y = 0; y * 64 < vh; y++) for (let x = -1; x * 64 < vw + 64; x++) { const px = x * 64 + (y % 2) * 32, py = y * 64 + 26; c.beginPath(); c.moveTo(px, py - 14); c.quadraticCurveTo(px + 17, py + 8, px, py + 13); c.quadraticCurveTo(px - 17, py + 8, px, py - 14); c.fill(); }
+  // Tisch
+  c.fillStyle = '#b5533c'; c.fillRect(0, boden + 8, vw, vh); c.fillStyle = '#d4694c'; c.fillRect(0, boden + 8, vw, 13); c.fillStyle = '#9c4431'; for (let i = 0; i < 5; i++) c.fillRect((i * 137 + 30) % vw, boden + 38 + i * 17 % 50, 70, 3);
+}
+function malen() {
+  c.setTransform(S * dpr, 0, 0, S * dpr, 0, 0); hintergrund();
+  c.translate(ox + (ruettelZeit > 0 ? Math.sin(zeit * 55) * 6 : 0), oben);
+  // Glas
+  oval(c, 200, HOCH + 14, 200, 13, '#0003'); kasten(c, LINKS - 9, -14, RECHTS - LINKS + 18, HOCH + 26, 30, '#fff8e3'); kasten(c, LINKS - 3, -34, RECHTS - LINKS + 6, HOCH + 38, 24, '#ffeaa8'); c.fillStyle = '#ffc93d'; c.fillRect(LINKS - 12, -40, RECHTS - LINKS + 24, 26);
+  const f = gefahr > 0; c.strokeStyle = f ? (Math.sin(zeit * 16) > 0 ? '#e03131' : '#ff8787') : '#e0a528'; c.lineWidth = f ? 5 : 3; c.setLineDash([12, 9]); c.beginPath(); c.moveTo(LINKS, 0); c.lineTo(RECHTS, 0); c.stroke(); c.setLineDash([]);
+  if (laeuft) {
+    const r = SORTEN[hand].r, x = klemme(zielX, LINKS + r, RECHTS - r);
+    if (warten <= 0 && !plopp) {
+      let y = HOCH; for (const b of kugeln) { const d = Math.abs(b.x - x), g = b.r + r; if (d < g) y = Math.min(y, b.y - Math.sqrt(g * g - d * d) + r); }
+      c.strokeStyle = '#3a1c4a55'; c.lineWidth = 4; c.lineCap = 'round'; c.setLineDash([2, 12]); c.beginPath(); c.moveTo(x, -38 + r); c.lineTo(x, y); c.stroke(); c.setLineDash([]);
+      schleim(c, x, -38, r, hand, { by: 1 });
+    }
+    // Vorschau rechts oben am Glas
+    kasten(c, 296, -128, 82, 54, 16, '#fff8e3'); c.fillStyle = '#3a1c4a'; c.font = '700 13px Nunito,sans-serif'; c.textAlign = 'left'; c.fillText('Danach', 302, -134); schleim(c, 337, -100, Math.min(20, SORTEN[danach].r), danach);
+  }
+  for (const b of kugeln) {
+    schleim(c, b.x, b.y, b.r, b.s, { druck: b.druck, blinz: b.blinz, angst: gefahr > .3 || (plopp && laeuft), bx: klemme((zielX - b.x) / 90, -1, 1), by: laeuft ? -1 : 0 });
+  }
+  kasten(c, LINKS + 6, 24, 9, HOCH - 130, 4, '#ffffff66'); kasten(c, LINKS + 6, HOCH - 90, 9, 30, 4, '#ffffff66');
+  for (const t of teilchen) { c.globalAlpha = Math.min(1, t.leben * 2); kreis(c, t.x, t.y, t.r, t.farbe); }
+  c.textAlign = 'center'; c.lineJoin = 'round';
+  for (const t of texte) { c.globalAlpha = Math.min(1, t.leben * 2); c.font = t.gr + 'px Chewy,sans-serif'; c.lineWidth = 7; c.strokeStyle = '#3a1c4a'; c.strokeText(t.text, t.x, t.y); c.fillStyle = '#fff'; c.fillText(t.text, t.x, t.y); }
+  c.globalAlpha = 1;
+}
+
+// ---------- Steuerung ----------
+let finger = null;
+const feldX = e => e.clientX / S - ox, feldY = e => e.clientY / S - oben;
+feld.addEventListener('pointerdown', e => {
+  e.preventDefault(); tonStart(); if (!laeuft || finger !== null || !$('pause').hidden) return;
+  if (plopp) {
+    const x = feldX(e), y = feldY(e), b = kugeln.filter(k => Math.hypot(k.x - x, k.y - y) < k.r + 8).sort((p, q) => Math.hypot(p.x - x, p.y - y) - Math.hypot(q.x - x, q.y - y))[0];
+    if (b) { kugeln = kugeln.filter(k => k !== b); spritzer(b.x, b.y, 30, SORTEN[b.s].farbe, 260); ton(700, .15, 'sine', .25, 150); helfer[1]--; plopp = false; hud(); sichern(); }
+    return;
+  }
+  finger = e.pointerId; zielX = feldX(e); try { feld.setPointerCapture(e.pointerId); } catch (f) {}
+});
+feld.addEventListener('pointermove', e => { if (e.pointerId === finger || (finger === null && e.pointerType === 'mouse')) zielX = feldX(e); });
+feld.addEventListener('pointerup', e => { if (e.pointerId !== finger) return; finger = null; zielX = feldX(e); if ($('pause').hidden) fallen(); });
+feld.addEventListener('pointercancel', () => finger = null);
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' && laeuft) $('pause').hidden ? pausieren() : weiter();
+  if (!laeuft || !$('pause').hidden) return;
+  if (e.code === 'ArrowLeft') zielX = Math.max(LINKS, zielX - 14); if (e.code === 'ArrowRight') zielX = Math.min(RECHTS, zielX + 14);
+  if ((e.code === 'Space' || e.code === 'ArrowDown') && !e.repeat && !plopp && e.target.tagName !== 'BUTTON') { e.preventDefault(); fallen(); }
+});
+$('ruettelKnopf').onclick = () => { if (!laeuft || !helfer[0] || ruettelZeit > 0) return; helfer[0]--; ruettelZeit = .9; gefahr = 0; krach(.7, .35, 700); hud(); sichern(); };
+$('ploppKnopf').onclick = () => { if (!laeuft || !helfer[1]) return; plopp = !plopp && kugeln.length > 0; if (plopp) melde('Tippe den Schleim an, der weg soll.'); hud(); };
+
+// ---------- Ablauf ----------
+function starten(alt) {
+  neu();
+  if (alt) { kugeln = alt.k.map(([x, y, s]) => kugel(x, y, s)); punkte = alt.punkte; hand = alt.hand; danach = alt.danach; helfer = alt.helfer; groesster = alt.groesster; rekordVorher = alt.rekordVorher; }
+  laeuft = true; finger = null; $('start').hidden = true; $('hud').hidden = false; zeige(''); hud();
+  if (!stand.erklaert) { stand.erklaert = true; melde('Ziehen zum Zielen, loslassen zum Fallenlassen.'); }
+}
+function pausieren() { if (!laeuft) return; finger = null; plopp = false; hud(); sichern(); zeige('pause'); }
+function weiter() { tonStart(); zeige(''); }
+$('los').onclick = () => { tonStart(); starten(stand.spiel); };
+$('nochmal').onclick = () => { tonStart(); starten(); };
+$('neu').onclick = () => { sichern(); starten(); sichern(); };
+$('pauseKnopf').onclick = pausieren; $('weiter').onclick = weiter;
+function tonText() { $('tonKnopf').textContent = tonAn ? 'Ton an' : 'Ton aus'; }
+$('tonKnopf').onclick = () => { tonAn = stand.ton = !tonAn; if (tonAn) tonStart(); else if (ac) ac.suspend(); tonText(); sichern(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pausieren(); if (ac) ac.suspend(); } });
+
+let letzte = 0;
+function bild(jetzt) {
+  requestAnimationFrame(bild); const dt = Math.min(.034, (jetzt - letzte) / 1000 || 0); letzte = jetzt;
+  if ($('pause').hidden) schritt(dt); malen();
+}
+neu();
+if (stand.spiel) $('los').textContent = 'Weiterspielen (' + stand.spiel.punkte + ' Punkte)';
+// Startbild: ein paar Schleime liegen schon im Glas
+[[90, 380, 7], [235, 370, 8], [330, 420, 5], [160, 240, 4], [300, 260, 6], [70, 260, 3], [215, 210, 2], [120, 180, 1]].forEach(([x, y, s]) => kugeln.push(kugel(x, y, s)));
+tonText(); requestAnimationFrame(bild);
+</script>
+</body>
+</html>

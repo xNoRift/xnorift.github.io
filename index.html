@@ -50,6 +50,14 @@ span{margin-top:auto;background:#ffd23f;color:#1b0a1d;border-radius:16px;padding
 </header>
 <main>
   <!-- Neues Spiel: einen Block kopieren, neuestes Spiel nach oben -->
+  <a href="frostnacht/">
+    <img width="900" height="600" src="bilder/frostnacht.jpg" alt="Ein Schneemann mitten zwischen Feuerwesen und einem Riesenofen">
+    <div><h2>Frostnacht</h2><p>Halte als Schneemann gegen Horden von Feuerwesen durch, bis die Sonne aufgeht.</p><ul><li>Action</li><li>Wird immer stärker</li></ul><p class="stand" id="stand-frostnacht"></p><span>Spielen</span></div>
+  </a>
+  <a href="schleimis/">
+    <img width="900" height="600" src="bilder/schleimis.jpg" alt="Bunte Schleime mit Gesichtern stapeln sich in einem Glas">
+    <div><h2>Schleimis</h2><p>Lass Schleime ins Glas fallen. Zwei gleiche werden ein größerer, bis zum König.</p><ul><li>Knobeln</li><li>Ein Daumen</li></ul><p class="stand" id="stand-schleimis"></p><span>Spielen</span></div>
+  </a>
   <a href="murkel/">
     <img width="900" height="600" src="bilder/murkel.jpg" alt="Maulwurf Murkel gräbt unter seinem Haus nach Schätzen">
     <div><h2>Murkel</h2><p>Grab dich mit dem Maulwurf in die Tiefe, sammle Schätze und finde das Herz der Erde.</p><ul><li>Ruhig</li><li>Langes Spiel, speichert</li></ul><p class="stand" id="stand-murkel"></p><span>Spielen</span></div>
@@ -68,7 +76,10 @@ span{margin-top:auto;background:#ffd23f;color:#1b0a1d;border-radius:16px;padding
 function lies(name) { try { return JSON.parse(localStorage.getItem(name)) || {}; } catch (fehler) { return {}; } }
 function staendeZeigen() {
   const m = lies("murkel"), s = lies("sternenfresser"), r = Math.max(0, ...Object.values(lies("spaceEscape2_speicher").highscore || {}));
+  const f = lies("frostnacht"), g = lies("schleimis"), zeit = Math.floor(f.besteZeit || 0);
   const texte = {
+    "frostnacht": f.siege ? "Geschaffte Nächte: " + f.siege : zeit ? "Bestzeit: " + Math.floor(zeit / 60) + ":" + String(zeit % 60).padStart(2, "0") : "",
+    "schleimis": g.spiel ? "Angefangenes Spiel: " + g.spiel.punkte + " Punkte" : g.rekord ? "Dein Rekord: " + g.rekord + " Punkte" : "",
     "murkel": m.ich ? (m.welt ? "Welt " + (m.welt + 1) + ", " : "") + "Tiefster Punkt: " + (m.tiefste || 0) + " m, " + (m.geld || 0) + " Münzen" : "",
     "sternenfresser": s.rekord ? "Dein Rekord: " + s.rekord + " Punkte" : "",
     "space-escape-2": r ? "Dein Rekord: " + r + " Punkte" : "",
