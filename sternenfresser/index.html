@@ -33,13 +33,14 @@ button:disabled{opacity:.45;cursor:default}
 #hinweis{bottom:max(9vh,40px)}
 #hinweis span{display:inline-block;background:var(--ink);padding:11px 18px;border-radius:16px;font-size:17px;max-width:340px}
 .an{opacity:1!important}
-#menue{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:clamp(28px,7vh,70px) 16px 22px;text-align:center}
+#menue{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:clamp(64px,8vh,80px) 16px 22px;text-align:center}
 #menue h1{font-size:clamp(46px,14vw,70px);text-shadow:0 6px 0 #0005}
 #menue p{margin:8px 0 0;font-size:18px}
 #menue .unten{width:100%;max-width:400px}
 #menue .unten>b{display:block;margin-bottom:12px;font:400 25px/1.1 "Lilita One",Nunito,sans-serif;color:var(--gelb)}
 .reihe{display:flex;gap:10px}
 .reihe button{flex:1;pointer-events:auto;padding-inline:8px}
+.zurueck{position:fixed;left:12px;top:10px;min-height:44px;padding:6px 16px;font-size:17px;pointer-events:auto}
 .tafel{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#1b0a1dbb;overflow-y:auto}
 .tafel>div{width:100%;max-width:400px;background:var(--ink);border-radius:26px;padding:22px 20px;display:grid;gap:14px}
 .tafel h2{font-size:34px}
@@ -70,6 +71,7 @@ button:disabled{opacity:.45;cursor:default}
 <div id="hinweis"><span></span></div>
 
 <div id="menue">
+  <button class="zurueck" onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button>
   <div><h1>Sternen&shy;fresser</h1><p id="rekordText"></p></div>
   <div class="unten"><b>Tippen zum Starten</b>
     <div class="reihe"><button id="zurWerkstatt">Werkstatt</button><button id="zuAufgaben">Aufgaben</button><button id="tonKnopf"></button></div>
@@ -82,12 +84,14 @@ button:disabled{opacity:.45;cursor:default}
   <p id="endeText"></p>
   <button class="haupt" id="nochmal">Nochmal</button>
   <div class="reihe"><button id="endeWerkstatt">Werkstatt</button><button id="endeAufgaben">Aufgaben</button></div>
+  <button onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button>
 </div></div>
 
 <div class="tafel" id="pause" hidden><div>
   <h2>Pause</h2>
   <button class="haupt" id="weiter">Weiter</button>
   <div class="reihe"><button id="pauseTon"></button><button id="aufgeben">Zum Menü</button></div>
+  <button onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button>
 </div></div>
 
 <div class="tafel" id="werkstatt" hidden><div>

@@ -38,10 +38,11 @@ button:disabled{opacity:.42;cursor:default}
 #meldung{position:fixed;left:16px;right:16px;top:112px;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
 #meldung span{display:inline-block;background:#2a1710ee;color:var(--creme);padding:9px 16px;border-radius:16px;max-width:360px}
 #meldung.an{opacity:1}
-#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:clamp(24px,7vh,70px) 18px 26px;pointer-events:none}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:clamp(64px,8vh,80px) 18px 26px;pointer-events:none}
 #start h1{font-size:clamp(76px,24vw,124px);color:var(--orange);-webkit-text-stroke:12px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink)}
 #start p{margin:4px 0 0;font-size:20px;font-weight:800}
 #start div:last-child{width:100%;max-width:360px;pointer-events:auto}
+.zurueck{position:fixed;left:12px;top:10px;min-height:44px;padding:6px 16px;font-size:17px;pointer-events:auto}
 .tafel{position:fixed;inset:0;overflow-y:auto;background:#2a1710bb;display:grid;place-items:center;padding:14px}
 .tafel>div{width:100%;max-width:410px;background:var(--creme);border-radius:26px;padding:20px;display:grid;gap:12px}
 .tafel button{background:#ecd9b0}.tafel button.haupt{background:var(--orange)}
@@ -74,6 +75,7 @@ button:disabled{opacity:.42;cursor:default}
 <div id="meldung" role="status"><span></span></div>
 
 <div id="start">
+  <button class="zurueck" onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button>
   <div><h1>Murkel</h1><p>Grab dich bis zum Herz der Erde</p></div>
   <div><button class="haupt" id="los">Losgraben</button></div>
 </div>
@@ -92,6 +94,7 @@ button:disabled{opacity:.42;cursor:default}
   <h2 style="font-size:24px">Murkels Fundstücke</h2><div id="vitrine"></div>
   <button class="haupt" data-zu>Weiter</button>
   <button id="tonKnopf"></button>
+  <button onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button>
 </div></div>
 <div class="tafel" id="sieg" hidden><div>
   <h2>Das Herz der Erde!</h2>
