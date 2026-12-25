@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Wumms</title>
+<meta name="description" content="Panzer-Duelle auf Hügeln: ziehen, zielen, loslassen. Allein im Feldzug oder zu zweit an einem Handy.">
+<meta property="og:title" content="Wumms">
+<meta property="og:description" content="Panzer-Duelle auf Hügeln, allein oder zu zweit an einem Handy.">
+<meta property="og:image" content="https://xnorift.github.io/bilder/wumms.jpg">
+<link rel="icon" href="../bilder/icon.png">
+<link rel="apple-touch-icon" href="../bilder/icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@800&display=swap">
+<link rel="stylesheet" href="../gemeinsam.css">
+<style>
+:root{color-scheme:light;--ink:#2a2140;--grund:#7fd0e8;--papier:#fff5dc;--knopf:#fff5dc;--akzent:#ff6b3d;--schleier:#2a2140aa;--titel:"Titan One";--text:Nunito}
+.tafel button:not(.haupt){background:#ffdf94}
+#start p{text-shadow:0 1px 0 #fff8}
+#hud{position:fixed;inset:0;pointer-events:none}
+#oben{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:10px 12px;font-size:16px}
+#etappe{font:20px/1.1 "Titan One",system-ui,sans-serif}
+#wind{background:var(--papier);border-radius:14px;padding:6px 12px;text-align:center}
+#pauseKnopf{justify-self:end}
+#meldung{top:74px}
+#pult{position:absolute;left:50%;bottom:12px;width:min(100%,460px);transform:translateX(-50%);padding:0 10px;display:grid;gap:8px;transition:opacity .2s}
+#pult.aus{opacity:.35}
+#pult:not(.aus) button{pointer-events:auto}
+#fahrt{display:grid;grid-template-columns:64px 1fr 64px;gap:8px;align-items:center}
+#fahrt button{padding:0;touch-action:none}
+#fahrt>div{background:var(--papier);border-radius:14px;padding:5px 12px 8px;text-align:center;font-size:15px}
+#sprit{height:7px;border-radius:4px;background:#2a214033;margin-top:4px;overflow:hidden}
+#sprit i{display:block;height:100%;background:#2f9e6e}
+#waffen{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+#waffen button{padding:3px 0 2px;min-height:58px;font:800 14px/1 Nunito,system-ui,sans-serif;border-radius:13px;display:grid;justify-items:center}
+#waffen canvas{width:32px;height:32px}
+#waffen .an{background:var(--akzent)}
+.kopf{display:flex;justify-content:space-between;align-items:center;font-size:21px}
+.muenze::before{content:"";display:inline-block;width:.72em;height:.72em;border-radius:50%;background:#ffc62e;box-shadow:inset 0 0 0 .13em #d18a12;margin-right:.3em}
+.ware{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-top:2px solid #2a21401f;padding-top:7px}
+.ware b{display:block;line-height:1.15}.ware small{font-size:14px;line-height:1.2;display:block}
+.ware button{min-width:84px}
+#waren{display:grid;gap:7px}
+</style>
+</head>
+<body>
+<canvas id="feld" aria-label="Spielfeld: Finger ziehen zum Zielen, loslassen zum Schießen"></canvas>
+<div id="hud" hidden>
+  <div id="oben"><div id="etappe"></div><div id="wind"></div><button id="pauseKnopf" aria-label="Pause"><svg width="18" height="20" fill="currentColor"><rect width="6" height="20" rx="2"/><rect x="12" width="6" height="20" rx="2"/></svg></button></div>
+  <div id="pult">
+    <div id="fahrt"><button id="links" aria-label="Nach links fahren"><svg width="24" height="22" fill="currentColor"><path d="M20 1v20L3 11z"/></svg></button><div><span id="waffenName"></span><div id="sprit"><i></i></div></div><button id="rechts" aria-label="Nach rechts fahren"><svg width="24" height="22" fill="currentColor"><path d="M4 1v20l17-10z"/></svg></button></div>
+    <div id="waffen"></div>
+  </div>
+</div>
+<div id="meldung" role="status"><span></span></div>
+<div id="start">
+  <button class="zurueck" onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button>
+  <div><h1>Wumms</h1><p>Ziehen, zielen, loslassen</p></div>
+  <div><button class="haupt" id="feldzug">Feldzug</button><button id="zuzweit">Zu zweit an einem Gerät</button></div>
+</div>
+<div class="tafel" id="pause" hidden><div>
+  <h2>Pause</h2>
+  <p>Zieh den Finger nach hinten, wie bei einer Schleuder, und lass los. Ein kleiner Zug bricht ab. Der Wind schiebt den Schuss zur Seite. Kisten bekommst du durch Drüberfahren oder Treffen.</p>
+  <button class="haupt" id="weiter">Weiter</button>
+  <div class="reihe"><button id="neu">Neu starten</button><button id="tonKnopf"></button></div>
+  <div class="reihe"><button onclick="location.reload()">Startmenü</button><button onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button></div>
+</div></div>
+<div class="tafel" id="ende" hidden><div>
+  <h2 id="endeTitel"></h2><p id="endeText"></p>
+  <button class="haupt" id="nochmal"></button><button id="zurWerkstatt">Werkstatt</button>
+  <div class="reihe"><button onclick="location.reload()">Startmenü</button><button onclick="location.href='https://xnorift.github.io/'">Alle Spiele</button></div>
+</div></div>
+<div class="tafel" id="werkstatt" hidden><div>
+  <div class="kopf"><h2>Werkstatt</h2><b class="muenze" id="muenzen"></b></div><div id="waren"></div><button class="haupt" id="losfahren">Weiter</button>
+</div></div>
+<script src="../gemeinsam.js"></script>
+<script>
+const feld = $('feld'), c = feld.getContext('2d');
+const WAFFEN = {
+  kugel: { name: 'Kugel', r: 27, s: 34 },
+  dreier: { name: 'Dreierschuss', r: 18, s: 19, preis: 20, zahl: 2, text: 'Drei Kugeln auf einmal' },
+  bohrer: { name: 'Bohrer', r: 30, s: 44, preis: 25, zahl: 2, text: 'Gräbt sich durch Hügel' },
+  regen: { name: 'Splitterregen', r: 17, s: 17, preis: 30, zahl: 2, text: 'Teilt sich oben in fünf Stücke' },
+  huepfer: { name: 'Hüpfer', r: 20, s: 20, preis: 25, zahl: 2, text: 'Springt weiter und knallt jedes Mal' },
+  haufen: { name: 'Erdhaufen', r: 40, s: 0, preis: 10, zahl: 2, text: 'Baut einen Schutzhügel' },
+  wumms: { name: 'Großer Wumms', r: 56, s: 66, preis: 45, zahl: 1, text: 'Riesige Explosion' },
+  moerser: { name: 'Mörser', r: 38, s: 42 },
+};
+const REIHE = ['kugel', 'dreier', 'bohrer', 'regen', 'huepfer', 'haufen', 'wumms'];
+const TEILE = [
+  { name: 'Panzerung', text: '+20 Leben', preise: [30, 60, 100, 150, 220] },
+  { name: 'Feuerkraft', text: '+10 % Schaden', preise: [35, 70, 120, 180, 260] },
+  { name: 'Fernrohr', text: 'Längere Ziellinie', preise: [30, 80, 150] },
+  { name: 'Größerer Tank', text: 'Weiter fahren pro Zug', preise: [20, 50, 90] },
+];
+const ARTEN = {
+  blechi: { name: 'Blechi', farbe: '#e8843c', leben: 1, g: 1, waffen: ['kugel'] },
+  flitzer: { name: 'Flitzer', farbe: '#e9b824', leben: .7, g: .85, waffen: ['kugel', 'huepfer'], faehrt: true },
+  moerser: { name: 'Brummer', farbe: '#9a63c9', leben: 1.25, g: 1.15, waffen: ['moerser'] },
+  wuehler: { name: 'Wühler', farbe: '#8b7a6b', leben: 1, g: 1, waffen: ['bohrer', 'kugel'] },
+  boss: { name: 'Boss', farbe: '#c9374f', leben: 1.9, g: 1.6, waffen: ['dreier', 'moerser', 'regen'] },
+};
+const BOSSE = ['Oberst Rost', 'Madame Donner', 'Graf Beule', 'Doktor Zisch', 'Kaiser Krach'];
+const LAENDER = [
+  { name: 'Wiese', himmel: ['#7fd0e8', '#e6f6d8'], fern: ['#a9dcc0', '#7cc49c'], rasen: '#58ab4a', erde: '#9a6540', tief: '#7d4e33', g: 260, deko: 'baum' },
+  { name: 'Wüste', himmel: ['#ffb35c', '#ffe9b0'], fern: ['#f3b978', '#dd9558'], rasen: '#f0c465', erde: '#d08c48', tief: '#ad6b36', g: 260, deko: 'kaktus' },
+  { name: 'Schneeland', himmel: ['#8fb4e8', '#eaf4ff'], fern: ['#c4d9f2', '#9fbfe3'], rasen: '#ffffff', erde: '#7d93b8', tief: '#61769b', g: 260, deko: 'tanne' },
+  { name: 'Mond', himmel: ['#171335', '#4b3a7a'], fern: ['#3d3268', '#524584'], rasen: '#d9d5e6', erde: '#a49db9', tief: '#827a9b', g: 150, deko: 'stein', nacht: true },
+  { name: 'Vulkan', himmel: ['#4a1c3a', '#f0683f'], fern: ['#7a2c40', '#5a2038'], rasen: '#e2542f', erde: '#4d3440', tief: '#38242f', g: 260, deko: 'stein', nacht: true },
+];
+const stand = standLaden('wumms', { etappe: 1, muenzen: 0, teile: [0, 0, 0, 0], mun: { dreier: 2, bohrer: 1, regen: 1, huepfer: 1, haufen: 1, wumms: 1 }, ton: true, erklaert: false });
+tonAn = stand.ton;
+const sichern = () => standSichern('wumms', stand);
+
+// Das Feld ist immer 420 breit. y = 0 ist der untere Rand der Erde, nach oben wird es negativ.
+const W = 420, H = 1 / 120;
+let S = 1, vw = 420, vh = 900, dpr = 1, ox = 0, boden = 780;
+function groesse() {
+  dpr = Math.min(devicePixelRatio || 1, 2); feld.width = innerWidth * dpr; feld.height = innerHeight * dpr;
+  S = Math.min(innerWidth / W, innerHeight / 640); vw = innerWidth / S; vh = innerHeight / S; ox = (vw - W) / 2; boden = vh - 118 / S;
+}
+addEventListener('resize', groesse); groesse();
+
+let modus = 'demo', zustand = 'demo', hoehe = new Float32Array(W + 1), land = LAENDER[0], panzer = [], schuesse = [], funken = [], ringe = [], texte = [], deko = [], kiste = null, spur = [], dran = 0, wind = 0, zeit = 0, uhr = 0, ruhe = 0, wackeln = 0, beute = 0, siege = [0, 0], fahren = 0, finger = null, zielt = false, schuetze = null, wolken = [];
+const ich = () => panzer[dran];
+const grund = x => { x = klemme(x, 0, W); const i = Math.min(W - 1, x | 0); return hoehe[i] + (hoehe[i + 1] - hoehe[i]) * (x - i); };
+
+// ---------- Aufbau ----------
+function landschaft() {
+  const a = zufall(0, 6), b = zufall(0, 6), h1 = zufall(20, 48), h2 = zufall(8, 20), berg = zufall(-25, 85), bx = zufall(170, 250);
+  for (let x = 0; x <= W; x++) hoehe[x] = klemme(-105 - Math.sin(x / 68 + a) * h1 - Math.sin(x / 27 + b) * h2 * .6 - berg * Math.exp(-(((x - bx) / 48) ** 2)), -250, -42);
+  deko = Array.from({ length: 7 }, () => ({ x: zufall(8, W - 8), g: zufall(.7, 1.2) })).filter(d => Math.abs(d.x - 50) > 26 && d.x < 330);
+  wolken = Array.from({ length: 5 }, () => ({ x: zufall(-80, 500), y: zufall(.12, .5), g: zufall(.6, 1.3) }));
+}
+function neuerPanzer(art, team, x, leben, mehr = {}) {
+  const a = ARTEN[art] || { farbe: '#2f9e6e', g: 1, waffen: ['kugel'], name: 'Du' };
+  return Object.assign({ art, team, x, y: grund(x), vy: 0, g: a.g, farbe: a.farbe, name: a.name, leben, max: leben, w: team ? -2.2 : -.94, kraft: .6, waffe: 'kugel', mun: {}, sprit: 0, tank: 45, staerke: 1, schuss: 0, neig: 0, blitz: 0, fallVon: null, blinz: zufall(1, 5), ki: !!team }, mehr);
+}
+function leeren() { schuesse = []; funken = []; ringe = []; texte = []; kiste = null; spur = []; finger = null; fahren = 0; zielt = false; beute = 0; uhr = 0; ruhe = 0; wackeln = 0; dran = -1; }
+function etappeStarten() {
+  const n = stand.etappe; modus = 'feldzug'; leeren(); land = LAENDER[Math.floor((n - 1) / 5) % 5]; landschaft();
+  panzer = [neuerPanzer('ich', 0, 50, 100 + stand.teile[0] * 20, { mun: { ...stand.mun }, staerke: 1 + stand.teile[1] * .1, tank: 45 + stand.teile[3] * 25, ki: false })];
+  const basis = n < 12 ? 42 + n * 6 : 114 + (n - 12) * 3, staerke = Math.min(1.25, .42 + n * .018);
+  if (n % 5 === 0) panzer.push(neuerPanzer('boss', 1, 350, Math.round(basis * 1.9), { staerke, name: BOSSE[(n / 5 - 1) % 5] }));
+  else {
+    const topf = ['blechi', 'blechi', ...(n > 1 ? ['flitzer'] : []), ...(n > 5 ? ['moerser'] : []), ...(n > 7 ? ['wuehler', 'moerser'] : [])];
+    const zahl = 1 + (n > 2 && n % 5 > 2 ? 1 : 0) + (n > 11 && n % 5 === 4 ? 1 : 0);
+    for (let i = 0; i < zahl; i++) { const art = eins(topf); panzer.push(neuerPanzer(art, 1, 372 - i * 62, Math.round(basis * ARTEN[art].leben / zahl ** .55), { staerke: staerke / zahl ** .4 })); }
+  }
+  wind = 0; los();
+  melde(n % 5 === 0 ? panzer[1].name + ' stellt sich dir in den Weg!' : !stand.erklaert ? 'Zieh den Finger nach hinten und lass los.' : (n - 1) % 5 === 0 ? 'Neues Land: ' + land.name + (land.g < 200 ? '. Hier fliegt alles weiter!' : '') : 'Etappe ' + n);
+}
+function duellStarten() {
+  modus = 'zuzweit'; leeren(); land = eins(LAENDER); landschaft();
+  const mun = () => ({ dreier: 2, bohrer: 2, regen: 1, huepfer: 2, haufen: 1, wumms: 1 });
+  panzer = [neuerPanzer('ich', 0, 50, 120, { mun: mun(), name: 'Grün', ki: false }), neuerPanzer('ich', 1, 370, 120, { mun: mun(), name: 'Blau', farbe: '#3f7be0', ki: false })];
+  wind = zufall(-25, 25); dran = (siege[0] + siege[1]) % 2 ? 0 : -1; los();
+}
+function demo() { modus = 'demo'; leeren(); land = LAENDER[0]; landschaft(); panzer = [neuerPanzer('ich', 0, 55, 90, { ki: true }), neuerPanzer('blechi', 1, 365, 90)]; for (const p of panzer) p.waffen = ['kugel', 'dreier', 'regen', 'moerser']; naechster(); }
+function los() { $('start').hidden = true; $('hud').hidden = false; zeige(''); naechster(); }
+
+// ---------- Züge ----------
+function naechster() {
+  const leben = [0, 1].map(t => panzer.some(p => p.team === t && p.leben > 0));
+  if (!leben[0] || !leben[1]) return schluss(leben);
+  do { dran = (dran + 1) % panzer.length; } while (panzer[dran].leben <= 0);
+  const p = ich(); p.sprit = p.tank; ruhe = 0; fahren = 0; zielt = false;
+  if (dran === 0 || modus === 'zuzweit') {
+    const max = modus === 'zuzweit' ? 38 : modus === 'demo' ? 10 : stand.etappe < 3 ? 0 : Math.min(45, 8 + stand.etappe * 2.5);
+    wind = klemme(wind + zufall(-18, 18), -max, max);
+    if (modus !== 'demo' && !kiste && Math.random() < .28) { const x = zufall(90, 330); kiste = { x, y: -boden - 20 }; }
+  }
+  if (p.ki) { zustand = modus === 'demo' ? 'demo' : 'gegner'; uhr = .7; p.plan = null; }
+  else { zustand = 'zielen'; if (modus === 'zuzweit') melde(p.name + ' ist dran!'); }
+  hud();
+}
+function schluss(leben) {
+  if (modus === 'demo') return demo();
+  zustand = 'ende'; const gewonnen = leben[0];
+  if (modus === 'zuzweit') {
+    if (leben[0] !== leben[1]) siege[leben[0] ? 0 : 1]++;
+    $('endeTitel').textContent = leben[0] === leben[1] ? 'Beide geplatzt!' : (leben[0] ? 'Grün' : 'Blau') + ' gewinnt!';
+    $('endeText').textContent = 'Es steht ' + siege[0] + ' zu ' + siege[1] + ' (Grün gegen Blau).'; $('nochmal').textContent = 'Revanche'; $('zurWerkstatt').hidden = true;
+  } else {
+    const lohn = Math.round(beute) + (gewonnen ? 15 + stand.etappe * 3 : 0), alt = stand.etappe; stand.muenzen += lohn;
+    if (gewonnen) { stand.mun = { ...panzer[0].mun }; stand.etappe++; }
+    sichern();
+    $('endeTitel').textContent = gewonnen ? (alt === 25 ? 'Feldzug geschafft!' : 'Gewonnen!') : 'Zerlegt!';
+    $('endeText').textContent = '+' + lohn + ' Münzen, du hast jetzt ' + stand.muenzen + '. ' + (alt === 25 && gewonnen ? 'Alle fünf Bosse sind besiegt. Ab hier geht es endlos weiter.' : gewonnen ? 'Etappe ' + alt + ' ist geschafft.' : 'Deine Munition bekommst du zurück. Bau dir in der Werkstatt etwas Stärkeres.');
+    $('nochmal').textContent = gewonnen ? 'Nächste Etappe' : 'Nochmal'; $('zurWerkstatt').hidden = false;
+  }
+  if (gewonnen || modus === 'zuzweit') [392, 523, 659, 784].forEach((f, i) => ton(f, .35, 'triangle', .2, f, i * .12)); else ton(300, .8, 'sawtooth', .12, 70);
+  $('hud').hidden = true; zeige('ende');
+}
+
+// ---------- Schießen ----------
+const tempo = k => 90 + k * 310;
+function muendung(p, w = p.w) { const x0 = p.x + Math.sin(p.neig) * 15 * p.g, y0 = p.y - 15 * p.g, x = x0 + Math.cos(w) * 21 * p.g, y = y0 + Math.sin(w) * 21 * p.g; return y < grund(x) ? [x, y] : [x0, y0]; }
+const trifft = (x, y, r, von) => panzer.find(p => p.leben > 0 && p !== von && Math.hypot(p.x - x, p.y - 10 * p.g - y) < 13 * p.g + r);
+// Rechnet einen Flug voraus: für die Ziellinie und für die Gegner
+function voraus(p, w, k, dauer = 7, punkte) {
+  let [x, y] = muendung(p, w), vx = Math.cos(w) * tempo(k), vy = Math.sin(w) * tempo(k);
+  for (let t = 0, i = 0; t < dauer; t += H, i++) { vy += land.g * H; vx += wind * H; x += vx * H; y += vy * H; if (punkte && i % 7 === 0) punkte.push(x, y); if (x < -60 || x > W + 60) break; if (y >= grund(x) || trifft(x, y, 3, t < .25 ? p : null)) break; }
+  return [x, y];
+}
+function feuern(p) {
+  const art = p.waffe, [x, y] = muendung(p), v = tempo(p.kraft); schuetze = p; if (!p.ki) spur = [];
+  for (const d of art === 'dreier' ? [-.09, 0, .09] : [0]) schuesse.push({ art, x, y, vx: Math.cos(p.w + d) * v, vy: Math.sin(p.w + d) * v, t: 0, huepf: 3, von: p, haupt: !d });
+  if (!p.ki && art !== 'kugel') { p.mun[art]--; if (!p.mun[art]) p.waffe = 'kugel'; }
+  if (modus === 'feldzug' && !p.ki && !stand.erklaert) { stand.erklaert = true; sichern(); }
+  p.schuss = .25; for (let i = 0; i < 9; i++) funken.push({ x, y, vx: Math.cos(p.w) * 60 + zufall(-40, 40), vy: Math.sin(p.w) * 60 + zufall(-40, 40), r: zufall(3, 7), leben: .5, farbe: '#fff' });
+  krach(.22, .5, 700); ton(150, .2, 'square', .12, 50); zustand = modus === 'demo' ? 'demo' : 'flug'; zielt = false; ruhe = 0; hud();
+}
+function knall(x, y, art, von) {
+  const w = WAFFEN[art], r = w.r;
+  if (art === 'haufen') { for (let i = Math.max(0, Math.ceil(x - r)); i <= Math.min(W, x + r); i++) hoehe[i] = Math.max(-330, hoehe[i] - 52 * Math.cos((i - x) / r * Math.PI / 2)); krach(.3, .4, 300); for (let i = 0; i < 20; i++) funken.push({ x: x + zufall(-r, r), y: y - zufall(0, 40), vx: zufall(-40, 40), vy: zufall(-90, 0), r: zufall(3, 7), leben: .7, farbe: land.erde }); return; }
+  for (let i = Math.max(0, Math.ceil(x - r)); i <= Math.min(W, x + r); i++) { const q = Math.sqrt(r * r - (i - x) ** 2), o = y - q, u = y + q; if (hoehe[i] < u) hoehe[i] = Math.min(-14, hoehe[i] < o ? hoehe[i] + u - o : u); }
+  for (let n = 0; n < 8; n++) for (let i = Math.max(0, x - r - 25 | 0); i < Math.min(W, x + r + 25); i++) { const d = hoehe[i + 1] - hoehe[i]; if (Math.abs(d) > 2.2) { const q = (Math.abs(d) - 2.2) / 2 * Math.sign(d); hoehe[i] += q; hoehe[i + 1] -= q; } } // steile Ränder rutschen nach
+  deko = deko.filter(d => Math.abs(d.x - x) > r * .9 || Math.abs(grund(d.x) - y) > r * 1.6);
+  for (const p of panzer) {
+    if (p.leben <= 0) continue; const d = Math.max(0, Math.hypot(p.x - x, p.y - 9 * p.g - y) - 13 * p.g); if (d >= r) continue;
+    schaden(p, w.s * (1 - d / r * .7) * von.staerke * (p === von ? .5 : 1), von);
+  }
+  if (kiste && Math.hypot(kiste.x - x, kiste.y - 8 - y) < r + 10) kisteAuf(von);
+  ringe.push({ x, y, r, leben: 1 }); wackeln = ruhig ? 0 : Math.max(wackeln, r / 4);
+  for (let i = 0; i < r * .7; i++) { const a = zufall(0, TAU), v = zufall(20, r * 5); funken.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 50, r: zufall(2, 6), leben: zufall(.4, 1), farbe: eins([land.erde, land.tief, '#ffb02e', '#ff6b3d', '#fff']), schwer: true }); }
+  krach(.25 + r / 110, Math.min(.9, r / 45), 420 + 6000 / r); ton(110, .3, 'sine', .3, 38);
+}
+function schaden(p, menge, von) {
+  menge = Math.max(1, Math.round(menge)); if (modus === 'feldzug' && von === panzer[0] && p.team) beute += Math.min(menge, p.leben) * .22;
+  p.leben -= menge; p.blitz = .3; texte.push({ x: p.x + zufall(-6, 6), y: p.y - 40 * p.g, text: '-' + menge, leben: 1.2, farbe: '#fff' });
+  if (p.leben <= 0) { p.leben = 0; p.platzt = .35; }
+}
+function kisteAuf(p) {
+  if (!kiste) return; const x = kiste.x, y = kiste.y; kiste = null; let text;
+  if (p.ki) text = 'Kaputt!'; else if (Math.random() < .3) { p.leben = Math.min(p.max, p.leben + 30); text = '+30 Leben'; }
+  else if (modus === 'feldzug' && Math.random() < .3) { beute += 15; text = '+15 Münzen'; }
+  else { const a = eins(REIHE.slice(1)); p.mun[a] = (p.mun[a] || 0) + 1; text = '+1 ' + WAFFEN[a].name; }
+  texte.push({ x: klemme(x, 80, W - 80), y: y - 30, text, leben: 1.8, farbe: '#ffe36e' }); ton(660, .12, 'triangle', .2); ton(990, .25, 'triangle', .2, undefined, .1); hud();
+}
+
+// Gegner: probiert Schüsse im Kopf durch und zielt dann mit einem Fehler, der mit jedem Schuss kleiner wird
+function planen(p) {
+  const ziel = panzer.filter(q => q.team !== p.team && q.leben > 0)[0], n = modus === 'demo' ? 6 : stand.etappe;
+  const fehler = Math.max(9, (72 - n * 1.7) * .8 ** (p.versuche = (p.versuche || 0) + 1)), zx = ziel.x + zufall(-1, 1) * fehler, zy = Math.abs(zx - ziel.x) < 14 ? ziel.y - 8 : grund(zx), rtg = Math.sign(ziel.x - p.x) || 1; let best = null, wert = 1e9;
+  for (let i = 0; i < 110; i++) {
+    const a = zufall(.3, 1.45), w = rtg > 0 ? -a : a - Math.PI, k = zufall(.15, 1), [x, y] = voraus(p, w, k), d = Math.hypot(x - zx, y - zy) + (Math.hypot(x - p.x, y - p.y) < 45 ? 400 : 0);
+    if (d < wert) { wert = d; best = [w, k]; }
+  }
+  p.waffe = eins(p.waffen || ARTEN[p.art].waffen); return best;
+}
+
+// ---------- Ablauf je Bild ----------
+let rest = 0;
+function schritt(dt) {
+  zeit += dt; rest += dt; while (rest > H) { rest -= H; physik(); }
+  wackeln = Math.max(0, wackeln - dt * 26);
+  for (const f of funken) { f.x += f.vx * dt; f.y += f.vy * dt; if (f.schwer) f.vy += 300 * dt; f.leben -= dt; } funken = funken.filter(f => f.leben > 0);
+  for (const r of ringe) r.leben -= dt * 2.6; ringe = ringe.filter(r => r.leben > 0);
+  for (const t of texte) { t.y -= 22 * dt; t.leben -= dt; } texte = texte.filter(t => t.leben > 0);
+  for (const w of wolken) { w.x += (4 + wind * .5) * dt; if (w.x > W + 180) w.x = -180; if (w.x < -180) w.x = W + 180; }
+  if (kiste) { const g = grund(kiste.x); kiste.y = kiste.y < g - 1 ? Math.min(g, kiste.y + 190 * dt) : g; }
+  for (const p of panzer) {
+    p.schuss -= dt; p.blitz -= dt; if ((p.blinz -= dt) < -.12) p.blinz = zufall(2, 6); if (p.leben > 0) neigen(p, dt);
+    if (p.platzt > 0 && (p.platzt -= dt) <= 0) { p.weg = true; knall(p.x, p.y - 8, 'moerser', Object.assign({}, p, { staerke: .5 })); ruhe = -.4; }
+  }
+  if (zustand === 'ende') return;
+  const p = ich();
+  if (schuesse.length || panzer.some(q => q.platzt > 0 || (q.leben > 0 && q.vy))) { ruhe = Math.min(ruhe, 0); return; }
+  if (schuetze) { if ((ruhe += dt) > .75) { schuetze = null; naechster(); } return; }
+  if (p.leben <= 0) return naechster(); // beim Fahren abgestürzt
+  if (p.ki) {
+    uhr -= dt;
+    if (!p.plan) { if (ARTEN[p.art]?.faehrt && p.weg0 === undefined) p.weg0 = zufall(-35, 35); if (p.weg0) { const v = Math.sign(p.weg0) * Math.min(Math.abs(p.weg0), 45 * dt); if (!rollen(p, v)) p.weg0 = 0; else { p.weg0 -= v; if (Math.abs(p.weg0) < .5) p.weg0 = 0; } uhr = Math.max(uhr, .3); } else if (uhr < .3) { p.plan = planen(p); p.kraft = p.plan[1]; uhr = .7; } }
+    else { p.w += (p.plan[0] - p.w) * Math.min(1, dt * 8); if (uhr <= 0) { p.w = p.plan[0]; p.plan = null; p.weg0 = undefined; feuern(p); } }
+  } else if (fahren && p.sprit > 0) { const v = fahren * 48 * dt; if (rollen(p, v)) { p.sprit -= Math.abs(v); if (Math.random() < dt * 14) funken.push({ x: p.x - fahren * 14, y: p.y - 2, vx: -fahren * 25, vy: -12, r: 3, leben: .4, farbe: '#fff9' }); spritHud(); } }
+}
+function rollen(p, v) {
+  const x = p.x + v, s = Math.sign(v); if (x < 15 * p.g || x > W - 15 * p.g || grund(p.x) - grund(p.x + s * 6) > 13) return false;
+  if (panzer.some(q => q !== p && q.leben > 0 && Math.abs(q.x - x) < 15 * (q.g + p.g) && Math.sign(q.x - p.x) === s)) return false;
+  p.x = x; if (p.y >= grund(x) - 5) p.y = grund(x); if (kiste && Math.abs(kiste.x - x) < 20 && Math.abs(kiste.y - p.y) < 28) kisteAuf(p); return true;
+}
+function neigen(p, dt) { const z = Math.atan2(grund(p.x + 10 * p.g) - grund(p.x - 10 * p.g), 20 * p.g); p.neig += (klemme(z, -.8, .8) - p.neig) * Math.min(1, dt * 10); }
+function physik() {
+  for (const p of panzer) {
+    if (p.leben <= 0) continue; const g = grund(p.x);
+    if (p.y < g - .5) { if (p.fallVon === null) p.fallVon = p.y; p.vy += 420 * H; p.y += p.vy * H; }
+    if (p.y >= g - .5) { p.y = g; if (p.fallVon !== null) { const f = g - p.fallVon; p.fallVon = null; p.vy = 0; if (f > 42) schaden(p, (f - 42) * .3 + 2, schuetze || p); } }
+  }
+  for (const s of schuesse) {
+    s.t += H;
+    if (s.bohrt) { // im Berg: geradeaus weiter
+      s.bohrt -= H; s.x += s.vx * H; s.y += s.vy * H; if (Math.random() < .2) funken.push({ x: s.x, y: grund(s.x), vx: zufall(-30, 30), vy: -60, r: 3, leben: .4, farbe: land.erde, schwer: true });
+      if (s.bohrt <= 0 || s.y < grund(s.x) - 6 || s.y > -12 || trifft(s.x, s.y, 3)) { s.weg = true; knall(s.x, s.y, 'bohrer', s.von); } continue;
+    }
+    s.vy += land.g * H; s.vx += wind * H; s.x += s.vx * H; s.y += s.vy * H;
+    if (s.haupt && !s.von.ki && (s.n = (s.n || 0) + 1) % 7 === 0) spur.push(s.x, s.y);
+    if (Math.random() < .25) funken.push({ x: s.x, y: s.y, vx: zufall(-6, 6), vy: zufall(-6, 6), r: zufall(2, 4), leben: .45, farbe: '#ffffffbb' });
+    if (s.art === 'regen' && !s.teil && s.vy > 0) { s.weg = true; for (let i = -2; i < 3; i++) schuesse.push({ art: 'regen', teil: true, x: s.x, y: s.y, vx: s.vx + i * 17, vy: s.vy - 10, t: 1, von: s.von }); ton(900, .12, 'square', .08, 400); continue; }
+    if (s.x < -60 || s.x > W + 60) { s.weg = true; if (!s.teil && s.haupt && !s.von.ki) texte.push({ x: s.x < 0 ? 60 : W - 60, y: -200, text: 'Zu weit!', leben: 1.2, farbe: '#fff' }); continue; }
+    const g = grund(s.x), t = trifft(s.x, s.y, 3, s.t < .25 ? s.von : null);
+    if (!t && s.y < g) continue;
+    if (!t && s.art === 'bohrer') { s.bohrt = .5; const v = Math.hypot(s.vx, s.vy); s.vx *= 170 / v; s.vy *= 170 / v; ton(120, .5, 'sawtooth', .12, 220); continue; }
+    if (!t && s.art === 'huepfer' && --s.huepf > 0) { knall(s.x, g, 'huepfer', s.von); s.y = grund(s.x) - 4; s.vy = -Math.max(85, Math.abs(s.vy) * .5); s.vx *= .75; s.t = 0; ton(300, .12, 'sine', .2, 600); continue; }
+    s.weg = true; knall(s.x, Math.min(s.y, g + 3), s.art, s.von);
+  }
+  if (schuesse.some(s => s.weg)) schuesse = schuesse.filter(s => !s.weg);
+}
+
+// ---------- Malen ----------
+const dunkler = (f, t) => '#' + [1, 3, 5].map(i => Math.min(255, Math.round(parseInt(f.slice(i, i + 2), 16) * t)).toString(16).padStart(2, '0')).join('');
+const INK = '#2a2140';
+function panzerMalen(k, p) {
+  if (p.weg) return; const f = p.farbe, d = dunkler(f, .72), h = dunkler(f, 1.18), b = p.art === 'boss', ruck = p.schuss > 0 ? p.schuss * 20 : 0, links = Math.cos(p.w) < 0 ? -1 : 1;
+  k.save(); k.translate(p.x, p.y); k.scale(p.g, p.g); k.rotate(p.neig); if (p.blitz > 0 && Math.sin(p.blitz * 60) > 0) k.globalAlpha = .5;
+  // Rohr zeigt immer in die echte Schussrichtung, auch am Hang
+  k.save(); k.translate(0, -15); k.rotate(p.w - p.neig); const dick = p.art === 'moerser' || b ? 10 : 7; kasten(k, -ruck, -dick / 2 - 1.5, 24, dick + 3, 3, INK); kasten(k, 1 - ruck, -dick / 2, 21, dick, 2, d); kasten(k, 17 - ruck, -dick / 2 - 2.5, 7, dick + 5, 2, INK); k.restore();
+  if (p.art === 'ich') { k.strokeStyle = INK; k.lineWidth = 1.6; k.beginPath(); k.moveTo(-links * 9, -20); k.lineTo(-links * 12, -39); k.stroke(); vieleck(k, '#ffcf3f', -links * 12, -39, -links * (25 + Math.sin(zeit * 6)), -35, -links * 11.4, -30); }
+  k.fillStyle = INK; k.beginPath(); k.arc(0, -14, 12.5, Math.PI, 0); k.lineTo(12.5, -10); k.lineTo(-12.5, -10); k.fill(); k.fillStyle = f; k.beginPath(); k.arc(0, -14, 11, Math.PI, 0); k.lineTo(11, -10); k.lineTo(-11, -10); k.fill(); k.fillStyle = h; k.beginPath(); k.arc(-3, -16, 6, Math.PI, 5.2); k.fill();
+  vieleck(k, INK, -19, -4, -15, -13.5, 15, -13.5, 19, -4); vieleck(k, d, -17, -4, -14, -12, 14, -12, 17, -4); vieleck(k, f, -15, -7, -13.5, -12, 13.5, -12, 15, -7);
+  kasten(k, -20, -7, 40, 9, 4.5, INK); for (let i = -2; i < 3; i++) { kreis(k, i * 7, -2.5, 3, '#8d84a6'); kreis(k, i * 7, -2.5, 1.2, INK); }
+  // Augen
+  for (const v of [-1, 1]) { const x = links * 2.5 + v * 4; if (p.blinz < 0) { k.fillStyle = INK; k.fillRect(x - 3, -18, 6, 1.6); continue; } oval(k, x, -17.5, 3.4, 4, '#fff'); kreis(k, x + links * 1.1, -17.2, 1.8, INK); if (p.art !== 'ich') vieleck(k, INK, x - v * 3.6, -19.6, x + v * 4, -23.5, x + v * 3.8, -20.6); }
+  if (p.art === 'flitzer') { vieleck(k, '#fff', -4, -12, 0, -12, -3, -7, -7, -7); vieleck(k, '#fff', 3, -12, 7, -12, 4, -7, 0, -7); }
+  if (p.art === 'wuehler') { vieleck(k, INK, links * 17, -12, links * 31, -5, links * 17, 0); vieleck(k, '#cfd3dc', links * 18, -9.5, links * 27, -5, links * 18, -2); }
+  if (p.art === 'moerser') for (const x of [-10, 0, 10]) kreis(k, x, -9.5, 1.5, INK);
+  if (b) { k.strokeStyle = INK; k.lineWidth = 3.4; k.lineCap = 'round'; for (const v of [-1, 1]) { k.beginPath(); k.moveTo(links * 3, -12); k.quadraticCurveTo(links * 3 + v * 6, -9, links * 3 + v * 10, -14); k.stroke(); } kasten(k, -9, -28, 18, 3.5, 1.5, INK); kasten(k, -6, -34, 12, 8, 2, '#4a3b78'); kreis(k, 0, -30, 2, '#ffcf3f'); }
+  k.restore();
+  if (p.leben > 0) { const y = p.y + 9 * p.g, l = 40; kasten(k, p.x - l / 2 - 1.5, y, l + 3, 8, 4, INK); kasten(k, p.x - l / 2, y + 1.5, Math.max(5, l * p.leben / p.max), 5, 2.5, p.leben < p.max * .35 ? '#ff5a4a' : '#7be08a'); }
+}
+function dekoMalen(d) {
+  c.save(); c.translate(d.x, grund(d.x) + 2); c.scale(d.g, d.g); const a = land.deko;
+  if (a === 'baum') { kasten(c, -3, -18, 6, 19, 2, '#7d4e33'); kreis(c, 0, -28, 14, '#3f8f45'); kreis(c, -3, -31, 10, '#5cb553'); }
+  if (a === 'kaktus') { kasten(c, -4, -32, 8, 33, 4, '#3d8f5b'); kasten(c, -13, -23, 6, 12, 3, '#3d8f5b'); c.fillStyle = '#3d8f5b'; c.fillRect(-11, -16, 9, 5); kasten(c, 7, -28, 6, 14, 3, '#3d8f5b'); c.fillRect(2, -19, 9, 5); kreis(c, 0, -33, 3, '#ff6fa0'); }
+  if (a === 'tanne') { c.fillStyle = '#6b4a3a'; c.fillRect(-2.5, -8, 5, 9); for (const [y, b] of [[-6, 13], [-16, 10], [-25, 7]]) { vieleck(c, '#2f7a6b', -b, y, 0, y - 15, b, y); vieleck(c, '#fff', -b * .45, y - 8.3, 0, y - 15, b * .45, y - 8.3); } }
+  if (a === 'stein') { vieleck(c, land.tief, -12, 1, -9, -9, 0, -14, 9, -8, 12, 1); vieleck(c, land.rasen, -9, -9, 0, -14, 4, -11, -4, -6); }
+  c.restore();
+}
+function waffenBild(k, a) { // Mitte 0/0, etwa 26 groß
+  if (a === 'kugel') { kreis(k, 0, 0, 9, INK); kreis(k, -3, -3, 3, '#8d84a6'); }
+  if (a === 'dreier') for (const [x, y] of [[0, -6], [-6, 5], [6, 5]]) { kreis(k, x, y, 5.5, INK); kreis(k, x - 2, y - 2, 1.7, '#8d84a6'); }
+  if (a === 'bohrer') { k.save(); k.rotate(.6); kasten(k, -11, -6, 10, 12, 2, '#e9b824'); vieleck(k, INK, -1, -7, 13, 0, -1, 7); k.strokeStyle = '#cfd3dc'; k.lineWidth = 1.6; k.beginPath(); k.moveTo(2, -5); k.lineTo(4, 4); k.moveTo(6, -3); k.lineTo(8, 2); k.stroke(); k.restore(); }
+  if (a === 'regen') { kreis(k, 0, -7, 5, INK); for (const x of [-9, -4.5, 0, 4.5, 9]) kreis(k, x, 7 - Math.abs(x) * .3, 2.6, '#c9374f'); k.strokeStyle = INK; k.lineWidth = 1.4; k.beginPath(); for (const x of [-7, 0, 7]) { k.moveTo(x * .3, -1); k.lineTo(x, 3.5); } k.stroke(); }
+  if (a === 'huepfer') { kreis(k, 6, -5, 6, '#2f9e6e'); kreis(k, 4, -7, 2, '#fff'); k.strokeStyle = INK; k.lineWidth = 2; k.setLineDash([2.5, 3]); k.beginPath(); k.arc(-7, 9, 5, Math.PI, 0); k.moveTo(-2, 9); k.quadraticCurveTo(0, 2, 4, 1); k.stroke(); k.setLineDash([]); }
+  if (a === 'haufen') { k.fillStyle = '#9a6540'; k.beginPath(); k.moveTo(-13, 9); k.quadraticCurveTo(0, -22, 13, 9); k.fill(); kreis(k, -3, 2, 1.8, '#7d4e33'); kreis(k, 4, 5, 1.8, '#7d4e33'); }
+  if (a === 'wumms') { sternform(k, 0, 0, 14, '#ffc62e', zeit % 1 * 0); kreis(k, 0, 0, 7, INK); kreis(k, -2, -2, 2, '#8d84a6'); }
+}
+function malen() {
+  c.setTransform(S * dpr, 0, 0, S * dpr, 0, 0);
+  const h = c.createLinearGradient(0, 0, 0, boden); h.addColorStop(0, land.himmel[0]); h.addColorStop(1, land.himmel[1]); c.fillStyle = h; c.fillRect(0, 0, vw, vh);
+  if (land.nacht) for (let i = 0; i < 45; i++) { c.globalAlpha = .4 + .4 * Math.sin(zeit * 1.5 + i); kreis(c, (i * 137.5) % vw, (i * 71.3) % (boden * .6), i % 5 ? 1 : 1.9, '#fff'); } c.globalAlpha = 1;
+  if (land.name === 'Mond') { kreis(c, vw * .72, vh * .24, 34, '#4f9be0'); oval(c, vw * .72 - 9, vh * .24 - 8, 15, 9, '#7ed08a', .5); oval(c, vw * .72 + 13, vh * .24 + 11, 10, 7, '#7ed08a', -.4); }
+  else { c.globalAlpha = .35; kreis(c, vw * .76, vh * .25, 46, '#fff3b8'); c.globalAlpha = 1; kreis(c, vw * .76, vh * .25, 32, land.name === 'Vulkan' ? '#ffb35c' : '#fff0a3'); }
+  if (land.name !== 'Mond') for (const w of wolken) { c.globalAlpha = land.nacht ? .2 : .85; const x = w.x + ox, y = w.y * boden; oval(c, x, y, 36 * w.g, 11 * w.g, '#fff'); kreis(c, x - 10 * w.g, y - 7 * w.g, 14 * w.g, '#fff'); kreis(c, x + 11 * w.g, y - 5 * w.g, 11 * w.g, '#fff'); } c.globalAlpha = 1;
+  for (const [i, f] of land.fern.entries()) { c.fillStyle = f; c.beginPath(); c.moveTo(0, vh); for (let x = 0; x <= vw + 12; x += 12) c.lineTo(x, boden - 205 + i * 45 - Math.sin((x - ox) / (85 - i * 22) + i * 2) * 30 - Math.sin((x - ox) / 31 + i) * 9); c.lineTo(vw + 12, vh); c.fill(); }
+  c.translate(ox + (wackeln ? zufall(-wackeln, wackeln) : 0), boden + (wackeln ? zufall(-wackeln, wackeln) : 0));
+  deko.forEach(dekoMalen);
+  // Erde in Schichten; links und rechts läuft sie bis zum Bildrand weiter
+  const schicht = (t, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(-ox - 20, 400); c.lineTo(-ox - 20, hoehe[0] + t); for (let x = 0; x <= W; x += 2) c.lineTo(x, hoehe[x] + t); c.lineTo(W + ox + 20, hoehe[W] + t); c.lineTo(W + ox + 20, 400); c.fill(); };
+  schicht(0, INK); schicht(2, land.rasen); schicht(10, land.erde); schicht(48, land.tief);
+  for (let i = 0; i < 40; i++) { const x = (i * 97.3) % W, y = -8 - (i * 53.7) % 190; if (y > grund(x) + 18) { oval(c, x, y, 4 + i % 4, 3 + i % 3, y > grund(x) + 56 ? land.erde : land.tief, i); } }
+  if (kiste) { const { x, y } = kiste; if (y < grund(x) - 1) { c.fillStyle = '#ff6b3d'; c.beginPath(); c.arc(x, y - 34, 19, Math.PI, 0); c.fill(); c.fillStyle = '#fff5dc'; c.beginPath(); c.ellipse(x, y - 34, 7, 19, 0, Math.PI, 0); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.2; c.beginPath(); for (const v of [-19, 0, 19]) { c.moveTo(x + v, y - 34); c.lineTo(x, y - 17); } c.stroke(); } kasten(c, x - 11, y - 19, 22, 20, 3, INK); kasten(c, x - 9, y - 17, 18, 16, 2, '#e0a254'); c.fillStyle = '#a8692c'; c.fillRect(x - 9, y - 11, 18, 3); sternform(c, x, y - 9, 6, '#fff5dc'); }
+  const p = ich();
+  if (zustand === 'zielen') {
+    c.fillStyle = '#ffffff70'; for (let i = 0; i < spur.length; i += 2) { c.beginPath(); c.arc(spur[i], spur[i + 1], 1.8, 0, TAU); c.fill(); } // letzter Schuss als Hilfe
+    if (zielt) {
+      const q = []; voraus(p, p.w, p.kraft, .5 + (modus === 'feldzug' ? stand.teile[2] * .28 : .2), q); for (let i = 2; i < q.length; i += 2) { const r = 4 - 2 * i / q.length; kreis(c, q[i], q[i + 1], r + 1.4, INK); kreis(c, q[i], q[i + 1], r, '#fff'); }
+      const g = Math.round(Math.abs(Math.atan2(-Math.sin(p.w), Math.abs(Math.cos(p.w)))) * 57.3); schrift(g + '°, Kraft ' + Math.round(p.kraft * 100), klemme(p.x, 75, W - 75), p.y + 32, 17, '#fff');
+    } else { const y = p.y - 50 * p.g - Math.abs(Math.sin(zeit * 4)) * 6; vieleck(c, INK, p.x - 10, y - 10, p.x + 10, y - 10, p.x, y + 4); vieleck(c, '#ffcf3f', p.x - 6.5, y - 8, p.x + 6.5, y - 8, p.x, y + 1); }
+    if (!stand.erklaert && !finger && modus === 'feldzug') { const t = zeit % 2 / 1.4, q = Math.min(1, t), x = 165 - q * 75, y = -250 + q * 62; c.globalAlpha = t > 1 ? .3 : .9; c.strokeStyle = '#fff'; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(165, -250); c.lineTo(x, y); c.stroke(); kreis(c, x, y, 15, INK); kreis(c, x, y, 12, '#fff'); c.globalAlpha = 1; }
+  }
+  for (const q of panzer) panzerMalen(c, q);
+  for (const s of schuesse) {
+    if (s.bohrt) continue; if (s.y < -boden + 60 / S) { const y = -boden + 74 / S; vieleck(c, INK, s.x - 9, y + 13, s.x + 9, y + 13, s.x, y - 3); vieleck(c, '#fff', s.x - 5.5, y + 11, s.x + 5.5, y + 11, s.x, y + 1); continue; } // über dem Bild: Pfeil zeigt, wo
+    const r = s.art === 'wumms' ? 8 : s.art === 'moerser' ? 7 : s.teil ? 3.5 : 5; kreis(c, s.x, s.y, r + 1.5, '#fff'); kreis(c, s.x, s.y, r, s.art === 'huepfer' ? '#2f9e6e' : s.art === 'haufen' ? '#9a6540' : s.teil ? '#c9374f' : INK);
+  }
+  for (const f of funken) { c.globalAlpha = klemme(f.leben * 2, 0, 1); kreis(c, f.x, f.y, f.r, f.farbe); }
+  for (const r of ringe) { c.globalAlpha = r.leben; kreis(c, r.x, r.y, r.r * (1.15 - r.leben * .35), '#ff6b3d'); kreis(c, r.x, r.y, r.r * r.leben * .85, '#ffd75e'); kreis(c, r.x, r.y, r.r * r.leben * .5, '#fff'); }
+  for (const t of texte) { c.globalAlpha = klemme(t.leben * 2, 0, 1); schrift(t.text, t.x, t.y, 21, t.farbe); } c.globalAlpha = 1;
+}
+function schrift(t, x, y, g, f) { c.font = g + 'px "Titan One",sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 6; c.strokeStyle = INK; c.strokeText(t, x, y); c.fillStyle = f; c.fillText(t, x, y); }
+
+// ---------- Anzeige ----------
+$('waffen').innerHTML = REIHE.map(a => `<button data-a="${a}" aria-label="${WAFFEN[a].name}"><canvas width="64" height="64"></canvas><span></span></button>`).join('');
+document.querySelectorAll('#waffen canvas').forEach((b, i) => { const k = b.getContext('2d'); k.translate(32, 32); k.scale(2.1, 2.1); waffenBild(k, REIHE[i]); });
+function spritHud() { const p = ich(); $('sprit').firstElementChild.style.width = p && !p.ki ? Math.max(0, p.sprit / p.tank * 100) + '%' : '0'; }
+function hud() {
+  if (modus === 'demo') return; const p = zustand === 'zielen' ? ich() : panzer.find(q => !q.ki && q === (schuetze || panzer[0])) || panzer[0];
+  $('etappe').textContent = modus === 'feldzug' ? 'Etappe ' + stand.etappe : siege.join(' : ');
+  const w = Math.round(Math.abs(wind) / 5); $('wind').textContent = w ? 'Wind ' + (wind < 0 ? '◀ ' + w : w + ' ▶') : 'Kein Wind';
+  $('pult').classList.toggle('aus', zustand !== 'zielen'); $('waffenName').textContent = WAFFEN[p.waffe].name;
+  for (const b of $('waffen').children) { const a = b.dataset.a, n = a === 'kugel' ? 1 : p.mun[a] || 0; b.lastElementChild.textContent = a === 'kugel' ? '∞' : n; b.disabled = !n; b.classList.toggle('an', p.waffe === a); } spritHud();
+}
+function werkstatt() {
+  $('muenzen').textContent = stand.muenzen; const zeile = (n, t, p, d) => `<div class="ware"><div><b>${n}</b><small>${t}</small></div><button ${d} ${p === undefined || p > stand.muenzen ? 'disabled' : ''}>${p === undefined ? 'Fertig' : `<span class="muenze">${p}</span>`}</button></div>`;
+  $('waren').innerHTML = TEILE.map((t, i) => zeile(`${t.name} (${stand.teile[i]}/${t.preise.length})`, t.text, t.preise[stand.teile[i]], `data-t="${i}"`)).join('') + REIHE.slice(1).map(a => zeile(`${WAFFEN[a].zahl}x ${WAFFEN[a].name} (hast ${stand.mun[a] || 0})`, WAFFEN[a].text, WAFFEN[a].preis, `data-a="${a}"`)).join('');
+  zeige('werkstatt');
+}
+$('waren').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const { t, a } = b.dataset, p = t !== undefined ? TEILE[t].preise[stand.teile[t]] : WAFFEN[a].preis; if (p === undefined || p > stand.muenzen) return;
+  stand.muenzen -= p; if (t !== undefined) stand.teile[t]++; else stand.mun[a] = (stand.mun[a] || 0) + WAFFEN[a].zahl; ton(523, .12, 'triangle', .2); ton(784, .22, 'triangle', .2, undefined, .1); sichern(); const y = $('werkstatt').scrollTop; werkstatt(); $('werkstatt').scrollTop = y;
+};
+
+// ---------- Steuerung ----------
+const offen = () => zustand === 'zielen' && $('pause').hidden && !schuesse.length;
+feld.addEventListener('pointerdown', e => { e.preventDefault(); tonStart(); if (!offen() || finger) return; finger = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { feld.setPointerCapture(e.pointerId); } catch (f) {} });
+feld.addEventListener('pointermove', e => {
+  if (!finger || finger.id !== e.pointerId || !offen()) return; const dx = finger.x - e.clientX, dy = finger.y - e.clientY, d = Math.hypot(dx, dy), p = ich();
+  zielt = d > 16; if (zielt) { p.w = Math.atan2(dy, dx); p.kraft = klemme((d - 16) / 135, 0, 1); }
+});
+feld.addEventListener('pointerup', e => { if (!finger || finger.id !== e.pointerId) return; finger = null; if (zielt && offen()) feuern(ich()); zielt = false; });
+feld.addEventListener('pointercancel', () => { finger = null; zielt = false; });
+$('waffen').onclick = e => { const b = e.target.closest('button'); if (!b || !offen()) return; ich().waffe = b.dataset.a; ton(500, .06, 'triangle', .12); hud(); };
+for (const [id, r] of [['links', -1], ['rechts', 1]]) { $(id).addEventListener('pointerdown', e => { if (offen()) fahren = r; try { $(id).setPointerCapture(e.pointerId); } catch (f) {} }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) $(id).addEventListener(n, () => fahren = 0); }
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' && ['zielen', 'flug', 'gegner'].includes(zustand)) $('pause').hidden ? pausieren() : weiter();
+  if (!offen()) return; const p = ich(), k = e.code;
+  if (k === 'KeyA') fahren = -1; if (k === 'KeyD') fahren = 1;
+  if (k.startsWith('Arrow')) { e.preventDefault(); zielt = true; if (k === 'ArrowLeft') p.w -= .02; if (k === 'ArrowRight') p.w += .02; if (k === 'ArrowUp') p.kraft = Math.min(1, p.kraft + .01); if (k === 'ArrowDown') p.kraft = Math.max(0, p.kraft - .01); }
+  if (/^Digit[1-7]$/.test(k)) $('waffen').children[k[5] - 1].click();
+  if (k === 'Space' && !e.repeat) { e.preventDefault(); document.activeElement?.blur(); if (zielt) feuern(p); else zielt = true; }
+});
+addEventListener('keyup', e => { if (e.code === 'KeyA' || e.code === 'KeyD') fahren = 0; });
+function pausieren() { if (!['zielen', 'flug', 'gegner'].includes(zustand)) return; finger = null; zielt = false; fahren = 0; zeige('pause'); }
+function weiter() { tonStart(); zeige(''); }
+const neuStarten = () => { tonStart(); schuetze = null; modus === 'zuzweit' ? duellStarten() : etappeStarten(); };
+$('feldzug').onclick = () => { tonStart(); schuetze = null; etappeStarten(); }; $('zuzweit').onclick = () => { tonStart(); schuetze = null; duellStarten(); };
+$('nochmal').onclick = $('neu').onclick = $('losfahren').onclick = neuStarten; $('zurWerkstatt').onclick = werkstatt; $('pauseKnopf').onclick = pausieren; $('weiter').onclick = weiter;
+function tonText() { $('tonKnopf').textContent = tonAn ? 'Ton an' : 'Ton aus'; }
+$('tonKnopf').onclick = () => { tonAn = stand.ton = !tonAn; if (tonAn) tonStart(); else if (ac) ac.suspend(); tonText(); sichern(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pausieren(); if (ac) ac.suspend(); } });
+
+let takt = 0; // leiser Marsch im Hintergrund
+setInterval(() => { if (!hoerbar() || modus === 'demo' || zustand === 'ende' || !$('pause').hidden) return; const n = takt++, g = [131, 131, 175, 98][(n >> 3) % 4]; if (n % 2 === 0) ton(n % 4 ? g * 1.5 : g, .16, 'triangle', .08); if (n % 4 === 2 || n % 8 === 7) krach(.05, .06, 3000); if (n % 16 > 11) ton(g * 4 * [1, 1.25, 1.5, 1.25][n % 4], .12, 'square', .012); }, 230);
+
+let letzte = 0;
+function bild(jetzt) { requestAnimationFrame(bild); const dt = Math.min(.034, (jetzt - letzte) / 1000 || 0); letzte = jetzt; if ($('pause').hidden) schritt(dt); malen(); }
+if (stand.etappe > 1) $('feldzug').textContent = 'Feldzug, Etappe ' + stand.etappe;
+tonText(); demo(); requestAnimationFrame(bild);
+</script>
+</body>
+</html>

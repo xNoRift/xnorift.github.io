@@ -50,6 +50,10 @@ span{margin-top:auto;background:#ffd23f;color:#1b0a1d;border-radius:16px;padding
 </header>
 <main>
   <!-- Neues Spiel: einen Block kopieren, neuestes Spiel nach oben -->
+  <a href="wumms/">
+    <img width="900" height="600" src="bilder/wumms.jpg" alt="Ein grüner Panzer schießt über einen Krater auf drei Gegner">
+    <div><h2>Wumms</h2><p>Panzer-Duelle auf Hügeln: ziehen, zielen, loslassen. Fünf Länder, fünf Bosse und eine Werkstatt.</p><ul><li>Panzer</li><li>Auch zu zweit an einem Handy</li></ul><p class="stand" id="stand-wumms"></p><span>Spielen</span></div>
+  </a>
   <a href="frostnacht/">
     <img width="900" height="600" src="bilder/frostnacht.jpg" alt="Ein Schneemann mitten zwischen Feuerwesen und einem Riesenofen">
     <div><h2>Frostnacht</h2><p>Halte als Schneemann gegen Horden von Feuerwesen durch, bis die Sonne aufgeht.</p><ul><li>Action</li><li>Wird immer stärker</li></ul><p class="stand" id="stand-frostnacht"></p><span>Spielen</span></div>
@@ -78,6 +82,7 @@ function staendeZeigen() {
   const m = lies("murkel"), s = lies("sternenfresser"), r = Math.max(0, ...Object.values(lies("spaceEscape2_speicher").highscore || {}));
   const f = lies("frostnacht"), g = lies("schleimis"), zeit = Math.floor(f.besteZeit || 0);
   const texte = {
+    "wumms": lies("wumms").etappe > 1 ? "Feldzug: Etappe " + lies("wumms").etappe : "",
     "frostnacht": f.siege ? "Geschaffte Nächte: " + f.siege : zeit ? "Bestzeit: " + Math.floor(zeit / 60) + ":" + String(zeit % 60).padStart(2, "0") : "",
     "schleimis": g.spiel ? "Angefangenes Spiel: " + g.spiel.punkte + " Punkte" : g.rekord ? "Dein Rekord: " + g.rekord + " Punkte" : "",
     "murkel": m.ich ? (m.welt ? "Welt " + (m.welt + 1) + ", " : "") + "Tiefster Punkt: " + (m.tiefste || 0) + " m, " + (m.geld || 0) + " Münzen" : "",
